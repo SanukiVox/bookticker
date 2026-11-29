@@ -3,7 +3,7 @@
 import { state, displayTitle, genreColor, colorFor } from '../store.js';
 import { $, $$, coverUrlOf, coverKeyOf, toast, sheet } from '../ui.js';
 import { db } from '../db.js';
-import { buildLowerHall, zoneGraph, LOWER } from './house.js';
+import { buildHouse, zoneGraph, LOWER } from './house.js';
 import { groups, buildLeads, seriesKey, colorKey, hash, lastName, colors, saveColors, dominantColor, lum, openBookPopup } from './shelf.js';
 
 const MODES = { genre: 'Tür', author: 'Yazar', status: 'Durum' };
@@ -262,7 +262,10 @@ function drawSpine(x, cx, cy, b) {
 const BAYW = 0.88, SLOTW = BAYW - 0.05, NS = 5, NA = 5; // kısa duvar ve her kolda bölme sayısı
 const ROOMW = 2 * CD + NS * BAYW, HALF = 5.0, CEIL = 3.5;
 const DOOR = { z: 0.66, w: 0.96, h: 2.2 };
-const V = { garden: { p: [-3.3, 1.6, 2.5], yaw: -0.78, pitch: -0.14 }, lib: { p: [0, 1.6, 1.5], yaw: 0, pitch: 0.12 }, desk: { p: [0, 1.18, -3.2], yaw: Math.PI, pitch: -0.08 }, sofa: { p: [-1.9, 1.12, 3.0], yaw: 1.38, pitch: 0.02 }, window: { p: [0.2, 1.6, 2.2], yaw: Math.PI, pitch: 0.04 }, hall: { p: [3.75, 1.6, 1.55], yaw: 0.18, pitch: 0.24 }, bath: { p: [3.35, 1.6, 2.3], yaw: 2.35, pitch: -0.08 }, lift: { p: [4.85, 1.62, 1.35], yaw: -0.96, pitch: 0 } };
+const V = { garden: { p: [-3.3, 1.6, 2.5], yaw: -0.78, pitch: -0.14 }, lib: { p: [0, 1.6, 1.5], yaw: 0, pitch: 0.12 }, desk: { p: [0, 1.18, -3.2], yaw: Math.PI, pitch: -0.08 }, sofa: { p: [-1.9, 1.12, 3.0], yaw: 1.38, pitch: 0.02 }, window: { p: [0.2, 1.6, 2.2], yaw: Math.PI, pitch: 0.04 }, hall: { p: [3.75, 1.6, 1.55], yaw: 0.18, pitch: 0.24 }, bath: { p: [3.35, 1.6, 2.3], yaw: 2.35, pitch: -0.08 }, lift: { p: [4.85, 1.62, 1.35], yaw: -0.96, pitch: 0 },
+  // 1. kat (zemin + 3,8 m)
+  f1entry: { p: [4.0, 5.4, 0.1], yaw: -Math.PI / 2, pitch: 0 }, living: { p: [-2.1, 5.4, -0.7], yaw: 0.75, pitch: -0.08 }, dining: { p: [2.0, 5.4, 1.4], yaw: -1.25, pitch: -0.1 },
+  kitchen: { p: [0.4, 5.4, 0.9], yaw: Math.PI - 0.2, pitch: -0.12 }, terrace: { p: [2.2, 5.4, 5.9], yaw: -2.36, pitch: -0.05 }, wc1: { p: [3.15, 5.4, 2.2], yaw: 2.5, pitch: -0.1 } };
 
 export async function renderHall(view) {
   let mode = localStorage.getItem(LS_MODE) || 'genre';
@@ -272,7 +275,7 @@ export async function renderHall(view) {
     <canvas id="hall-cv"></canvas>
     <div class="hall-top">
       <a class="icon-btn" href="#/" aria-label="Geri"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></a>
-      <b>Çalışma Odası</b>
+      <b id="hall-title">Çalışma Odası</b>
       <button class="icon-btn" id="hall-gm" aria-label="Görüntü kipi" title="Gerçekçi / Akıcı" style="font-size:17px">${(localStorage.getItem('hall.gmode') || 'real') === 'fast' ? '⚡' : '✨'}</button>
       <button class="icon-btn" id="hall-amb" aria-label="Okuma sesleri ve müzik" style="font-size:18px">🎵</button>
       <button class="icon-btn" id="hall-snd" aria-label="Ses" style="font-size:18px">${localStorage.getItem('hall.sound') === '0' ? '🔇' : '🔊'}</button>
@@ -282,10 +285,11 @@ export async function renderHall(view) {
     <div class="hall-bar">
       <button class="hall-btn ghost hall-nav" id="hall-prev" hidden aria-label="Önceki bölme">‹</button>
       <button class="hall-btn" id="hall-climb" hidden>🪜 Çık</button>
-      <button class="hall-btn ghost" data-view="lib">📚<span> Kitaplık</span></button><button class="hall-btn ghost" data-view="desk">🪑<span> Masa</span></button><button class="hall-btn ghost" data-view="sofa">🛋<span> Koltuk</span></button><button class="hall-btn ghost" data-view="garden">🌿<span> Bahçe</span></button><button class="hall-btn ghost" data-view="hall">🚪<span> Hol</span></button><button class="hall-btn ghost" data-view="bath">🛁<span> Banyo</span></button>
+      <span id="hall-views" class="hall-views"></span>
       <button class="hall-btn ghost hall-nav" id="hall-next" hidden aria-label="Sonraki bölme">›</button>
     </div>
     <a class="hall-flat" href="#/shelf" aria-label="Düz raflar">▤</a>
+    <div class="hall-fade" id="hall-fade"></div>
     <div class="hall-load" id="hall-load">Oda hazırlanıyor…</div>
   </div>`;
   try { T = await import('../../vendor/three.module.min.js'); }
@@ -393,7 +397,7 @@ export async function renderHall(view) {
     return out;
   }
 
-  let world = null, bays = [], pick = [], frontMeshes = [], bodyMesh = null, bookIndex = [], ladder = null;
+  let HS = null, world = null, bays = [], pick = [], frontMeshes = [], bodyMesh = null, bookIndex = [], ladder = null;
 
   const CAB = 2; // alttaki iki raf yüksekliği kapaklı dolap
   const KNOB = keep(new T.SphereGeometry(0.016, 12, 8));
@@ -1027,7 +1031,6 @@ export async function renderHall(view) {
 
       g.add(pend);
     }
-    g.add(buildLowerHall({ T, M, box, cyl, keep, canvasTex, pillowGeo, windowCanvas, woodMat, weaveN, phase, PH, W, CEIL }));
     g.traverse(o => { if (o.isMesh && (o.userData.spot || o.parent?.userData?.spot)) { if (!o.userData.spot) o.userData.spot = o.parent.userData.spot; if (!pick.includes(o)) pick.push(o); } });
     return g;
   }
@@ -1059,6 +1062,9 @@ export async function renderHall(view) {
     bays = []; pick = []; bookIndex = []; frontMeshes = [];
     buildLeads();
     world.add(buildRoom());
+    HS = buildHouse({ T, M, box, cyl, keep, canvasTex, pillowGeo, woodMat, weaveN, planksCanvas, phase, PH, W: ROOMW, CEIL });
+    world.add(HS.lower, HS.core, HS.f1);
+    for (const hg of [HS.lower, HS.core, HS.f1]) hg.traverse(o => { if (o.isMesh && o.userData.spot && !pick.includes(o)) pick.push(o); });
     bayFrames().forEach((f, i) => { const g = buildBay(f, i); world.add(g); bays.push({ group: g, f }); });
     ladder = buildLadder(); world.add(ladder);
     const lp = ladderPose(NA + Math.floor(NS / 2)); if (lp) { ladder.position.copy(lp.p); ladder.quaternion.copy(lp.q); }
@@ -1211,6 +1217,7 @@ export async function renderHall(view) {
     applyEnvK();
     refreshShadows();
     colorQueue(atlases);
+    applyFloorVis(curFloor);
     requestRender();
   }
 
@@ -1340,22 +1347,73 @@ export async function renderHall(view) {
   const angDiff = (a, b) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d; };
   function goTo(to, yaw1, p1, ms = 900, done) { anim = { from: pos.clone(), to, yaw0: yaw, yaw1: angDiff(yaw, yaw1), p0: pitch, p1, t0: performance.now(), ms, done }; requestRender(); }
   const setNav = on => { $('.hall-bar', view).classList.toggle('compact', on); $$('.hall-nav', view).forEach(x => { x.hidden = !on; }); $('#hall-climb', view).hidden = !on; if (!on) { const cb = $('#hall-climb', view); cb.textContent = '🪜 Çık'; } };
-  let curView = 'lib';
+  let curView = 'lib', curFloor = 'lower';
   const ZG = zoneGraph(ROOMW, DOOR);
+  // ---- katlar: yalnız bulunulan kat çizilir (çekirdek: merdiven boşluğu + asansör her zaman) ----
+  const HP = LOWER(ROOMW), FLOOR_Y = { lower: 0, f1: HP.UP };
+  const floorOf = p => ((p.y ?? 1.6) > HP.UP + 0.4 ? 'f1' : 'lower');
+  function applyFloorVis(f) {
+    if (!world || !HS) return;
+    for (const c of world.children) c.visible = c === HS.f1 ? f === 'f1' : (c === HS.lower || c === HS.core) ? true : f === 'lower';
+    HS.lower.traverse(o => { if (o.isLight) o.visible = f === 'lower'; });
+  }
+  function setFloor(f) {
+    if (f === curFloor) return;
+    curFloor = f; applyFloorVis(f);
+    const tt = $('#hall-title', view); if (tt) tt.textContent = f === 'f1' ? '1. Kat' : 'Çalışma Odası';
+    renderBar(); refreshShadows(); requestRender(); setTimeout(warmUp, 80);
+  }
+  function walkTo(vv, done, ms = 1100) {
+    const dest = new T.Vector3(...vv.p), eye = vv.p[1];
+    const path = ZG.route(ZG.zoneOf(pos), ZG.zoneOf(dest)), pts = [];
+    for (const [a, b] of path) { const dir = Math.atan2(b[0] - a[0], -(b[1] - a[1])); pts.push([new T.Vector3(a[0], eye, a[1]), dir], [new T.Vector3(b[0], eye, b[1]), dir]); }
+    const next = i => { if (i >= pts.length) return goTo(dest, vv.yaw, vv.pitch, pts.length ? 800 : ms, done); goTo(pts[i][0], pts[i][1], 0, i % 2 ? 550 : 650, () => next(i + 1)); };
+    next(0);
+  }
   function goView(k) {
     const vv = V[k]; if (!vv) return;
-    curView = k;
-    const path = ZG.route(ZG.zoneOf(pos), ZG.zoneOf({ x: vv.p[0], z: vv.p[2] }));
-    if (path.length) {
-      // kapılardan geç: her kapıda önce bu yanına, sonra öbür yanına
-      const pts = [];
-      for (const [a, b] of path) { const dir = Math.atan2(b[0] - a[0], -(b[1] - a[1])); pts.push([new T.Vector3(a[0], 1.6, a[1]), dir], [new T.Vector3(b[0], 1.6, b[1]), dir]); }
-      const next = i => { if (i >= pts.length) return goTo(new T.Vector3(...vv.p), vv.yaw, vv.pitch, 800); goTo(pts[i][0], pts[i][1], 0, i % 2 ? 550 : 650, () => next(i + 1)); };
-      next(0);
-    } else goTo(new T.Vector3(...vv.p), vv.yaw, vv.pitch, 1100);
-    atBay = -1; onLadder = false; setNav(false);
+    curView = k; atBay = -1; onLadder = false; setNav(false);
+    const fl = floorOf({ y: vv.p[1] });
+    if (fl !== curFloor) viaLift(fl, () => walkTo(vv)); else walkTo(vv);
     $$('[data-view]', view).forEach(b => b.classList.toggle('on', b.dataset.view === k));
     sound('step');
+  }
+  const liftV = f => ({ p: [HP.lift.x, FLOOR_Y[f] + 1.62, HP.lift.z], yaw: -0.96, pitch: 0 });
+  function fade(mid, after) {
+    const ov = $('#hall-fade', view); ov.classList.add('on');
+    setTimeout(() => { mid(); setTimeout(() => { ov.classList.remove('on'); setTimeout(() => after?.(), 260); }, 160); }, 380);
+  }
+  function viaLift(f, then) {
+    walkTo(liftV(curFloor), () => fade(() => { setFloor(f); const L = liftV(f); pos.set(...L.p); yaw = L.yaw; pitch = 0; applyCam(); requestRender(); sound('ding'); }, then), 900);
+  }
+  // Merdivenden çık / in (iki kollu merdiven boyunca yürür)
+  function climbStairs(dir) {
+    const from = curFloor, to = dir === 'up' ? (from === 'lower' ? 'f1' : null) : (from === 'f1' ? 'lower' : null);
+    if (!to) return;
+    const y0 = FLOOR_Y[dir === 'up' ? from : to], E = 1.62, xs1 = HP.XB - 0.54, xs2 = HP.XA + 0.53, zT = HP.ZF - 0.1, zL = zT - 2.7, zLL = HP.ZS + 0.6;
+    const V3 = (x, y, z) => new T.Vector3(x, y, z);
+    const pts = [V3(xs1, y0 + E, zT + 0.45), V3(xs1, y0 + 1.9 + E, zL - 0.1), V3(xs1, y0 + 1.9 + E, zLL), V3(xs2, y0 + 1.9 + E, zLL), V3(xs2, y0 + 3.8 + E, zT - 0.1), V3(xs2 + 0.5, y0 + 3.8 + E, 0.55)];
+    if (dir === 'down') pts.reverse();
+    curView = null; atBay = -1; onLadder = false; setNav(false); $$('[data-view]', view).forEach(x => x.classList.remove('on'));
+    const yawTo = (a, b) => Math.atan2(b.x - a.x, -(b.z - a.z));
+    const step = i => {
+      if (i >= pts.length) { goTo(pts[pts.length - 1], dir === 'up' ? -Math.PI / 2 : Math.PI, 0, 600); return; }
+      const a = pts[i - 1], b = pts[i], dy = b.y - a.y;
+      if (i === 3) setFloor(to);
+      sound('step');
+      goTo(b, yawTo(a, b), dy > 0.1 ? 0.18 : dy < -0.1 ? -0.3 : 0, Math.max(550, a.distanceTo(b) * 430), () => step(i + 1));
+    };
+    walkTo({ p: pts[0].toArray(), yaw: yawTo(pts[0], pts[1]), pitch: 0 }, () => step(1), 900);
+  }
+  const BAR = {
+    lower: [['lib', '📚', 'Kitaplık'], ['desk', '🪑', 'Masa'], ['sofa', '🛋', 'Koltuk'], ['garden', '🌿', 'Bahçe'], ['hall', '🚪', 'Hol'], ['bath', '🛁', 'Banyo']],
+    f1: [['f1entry', '🚪', 'Giriş'], ['living', '🛋', 'Oturma'], ['dining', '🍽', 'Yemek'], ['kitchen', '🍳', 'Mutfak'], ['terrace', '🌿', 'Teras'], ['wc1', '🚻', 'WC']],
+  };
+  function renderBar() {
+    const el = $('#hall-views', view); if (!el) return;
+    el.innerHTML = BAR[curFloor].map(([k, e, l]) => `<button class="hall-btn ghost ${curView === k ? 'on' : ''}" data-view="${k}">${e}<span> ${l}</span></button>`).join('')
+      + (curFloor === 'lower' ? '<button class="hall-btn ghost" data-act="up">⬆️<span> 1. kat</span></button>' : '<button class="hall-btn ghost" data-act="down">⬇️<span> Alt kat</span></button>')
+      + '<button class="hall-btn ghost" data-act="lift">🛗<span> Asansör</span></button>';
   }
   // Merdiven: bölmenin yanındaki merdivene çık, üst raflara bak; ‹ › ile merdiven kayar
   let onLadder = false;
@@ -1409,7 +1467,13 @@ export async function renderHall(view) {
   const stepBay = d => { if (atBay < 0) return; const i = (atBay + d + bays.length) % bays.length; if (onLadder) rideTo(i); else walkToBay(i); };
   $('#hall-prev', view).addEventListener('click', () => stepBay(-1));
   $('#hall-next', view).addEventListener('click', () => stepBay(1));
-  $$('[data-view]', view).forEach(b => b.addEventListener('click', () => goView(b.dataset.view)));
+  $('.hall-bar', view).addEventListener('click', e => {
+    const b = e.target.closest('[data-view],[data-act]'); if (!b) return;
+    if (b.dataset.view) goView(b.dataset.view);
+    else if (b.dataset.act === 'lift') openLift();
+    else if (b.dataset.act === 'up' || b.dataset.act === 'down') climbStairs(b.dataset.act);
+  });
+  renderBar();
 
   let dragging = false, inertia = 0, last = null, start = null, pinch = null;
   const pointers = new Map();
@@ -1452,6 +1516,7 @@ export async function renderHall(view) {
     try {
       actx ||= new (window.AudioContext || window.webkitAudioContext)();
       if (actx.state === 'suspended') actx.resume();
+      if (kind === 'ding') { for (const [f, t] of [[1318, 0], [988, 0.2]]) { const o = actx.createOscillator(), og = actx.createGain(), t1 = actx.currentTime + t; o.frequency.value = f; og.gain.setValueAtTime(0.0001, t1); og.gain.exponentialRampToValueAtTime(0.07, t1 + 0.02); og.gain.exponentialRampToValueAtTime(0.0001, t1 + 0.9); o.connect(og).connect(actx.destination); o.start(t1); o.stop(t1 + 1); } return; }
       const t0 = actx.currentTime, dur = kind === 'step' ? 0.35 : 0.28;
       const buf = actx.createBuffer(1, Math.floor(actx.sampleRate * dur), actx.sampleRate), d = buf.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
@@ -1483,7 +1548,8 @@ export async function renderHall(view) {
     const r = cv.getBoundingClientRect();
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     applyCam(); ray.setFromCamera(ndc, camera);
-    const hit = ray.intersectObjects(pick, false)[0];
+    const visDeep = x => { for (; x; x = x.parent) if (!x.visible) return false; return true; };
+    const hit = ray.intersectObjects(pick, false).find(h => visDeep(h.object));
     window.__hallLastHit = hit ? { name: hit.object === bodyMesh ? 'body' : frontMeshes.includes(hit.object) ? 'front' : hit.object.userData.bay != null ? 'bay' : hit.object.userData.spot || 'other', id: hit.instanceId, geo: hit.object.geometry?.parameters, d: hit.distance, p: hit.point && [hit.point.x, hit.point.y, hit.point.z].map(v => +v.toFixed(2)) } : null;
     if (!hit) return;
     const o = hit.object;
@@ -1498,16 +1564,22 @@ export async function renderHall(view) {
     }
     if (o.userData.bay != null) { walkToBay(o.userData.bay); return; }
     if (o.userData.spot === 'lift') { openLift(); return; }
+    if (o.userData.spot === 'stairs') { climbStairs(curFloor === 'lower' ? 'up' : 'down'); return; }
     if (o.userData.spot) goView(o.userData.spot);
   }
   // Asansör: kabine gir, kat seç (henüz yapılmamış katlar "yakında")
-  const FLOORS = [['lower', 'Alt kat', 'Çalışma odası · kış bahçesi · banyo', true], ['f1', '1. kat', 'Giriş · mutfak · oturma odası · bahçe terası', false], ['f2', '2. kat', 'Ebeveyn odası · misafir odası · banyo', false], ['roof', '3. kat', 'Kapalı cam teras', false]];
+  const FLOORS = [['lower', 'Alt kat', 'Çalışma odası · kış bahçesi · banyo', true], ['f1', '1. kat', 'Giriş · mutfak · oturma odası · bahçe terası', true], ['f2', '2. kat', 'Ebeveyn odası · misafir odası · banyo', false], ['roof', '3. kat', 'Kapalı cam teras', false]];
   function openLift() {
-    goView('lift');
+    curView = null; atBay = -1; setNav(false);
+    walkTo(liftV(curFloor), null, 900);
     setTimeout(() => sheet({
       title: '🛗 Asansör',
-      body: `<div class="list">${FLOORS.map(([k, t, d, ok]) => `<button class="row" data-floor="${k}" style="width:100%;border:0;background:none;text-align:left" ${ok ? '' : 'disabled'}><div class="body"><div class="t">${t}${k === 'lower' ? ' · buradasın' : ''}</div><div class="s">${d}${ok ? '' : ' · yakında'}</div></div></button>`).join('')}</div>`,
-      onMount: (el, close) => $$('[data-floor]', el).forEach(b => b.addEventListener('click', () => { close(); if (b.dataset.floor === 'lower') goView('hall'); })),
+      body: `<div class="list">${FLOORS.map(([k, t, d, ok]) => `<button class="row" data-floor="${k}" style="width:100%;border:0;background:none;text-align:left" ${ok ? '' : 'disabled'}><div class="body"><div class="t">${t}${k === curFloor ? ' · buradasın' : ''}</div><div class="s">${d}${ok ? '' : ' · yakında'}</div></div></button>`).join('')}</div>`,
+      onMount: (el, close) => $$('[data-floor]', el).forEach(b => b.addEventListener('click', () => {
+        close(); const f = b.dataset.floor, home = f === 'f1' ? 'f1entry' : 'hall';
+        if (f === curFloor) { goView(home); return; }
+        fade(() => { setFloor(f); const L = liftV(f); pos.set(...L.p); yaw = L.yaw; pitch = 0; applyCam(); requestRender(); sound('ding'); }, () => goView(home));
+      })),
     }), 900);
   }
   function pullOut(it) {
@@ -1536,9 +1608,11 @@ export async function renderHall(view) {
   // ---------- Okuma için oda görüntüsü: masadaki sandalyeden bakış ----------
   function snapRoom() {
     try {
-      const keepP = pos.clone(), ky = yaw, kp = pitch, kf = fov;
+      const keepP = pos.clone(), ky = yaw, kp = pitch, kf = fov, kFl = curFloor;
+      if (kFl !== 'lower') applyFloorVis('lower');
       pos.set(...V.desk.p); yaw = V.desk.yaw; pitch = -0.02; fov = 70;
       applyCam(); renderer.render(scene, camera);
+      if (kFl !== 'lower') applyFloorVis(kFl);
       const url = renderer.domElement.toDataURL('image/jpeg', 0.82);
       pos.copy(keepP); yaw = ky; pitch = kp; fov = kf; applyCam(); renderer.render(scene, camera);
       window.__roomBg = url;
@@ -1572,6 +1646,7 @@ export async function renderHall(view) {
   try { saved = window.__hallCam || JSON.parse(sessionStorage.getItem('hall.cam') || 'null'); } catch { saved = null; }
   if (saved && Date.now() - (saved.at || 0) < 6 * 3600e3) {
     pos.set(...saved.p); yaw = saved.yaw; pitch = saved.pitch; curView = saved.view ?? null;
+    if (floorOf({ y: saved.p[1] }) !== 'lower') setFloor('f1');
     if (saved.atBay >= 0 && bays[saved.atBay]) {
       atBay = saved.atBay; setNav(true); onLadder = !!saved.onLadder; syncClimb();
       const lp = ladderPose(atBay); if (lp) { ladder.position.copy(lp.p); ladder.quaternion.copy(lp.q); }
