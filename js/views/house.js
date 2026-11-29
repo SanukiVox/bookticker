@@ -28,7 +28,7 @@ export function marbleCanvas({ base = '#ece6dc', vein = 'rgba(120,110,100,.35)',
 
 export const LOWER = (W) => {
   const XA = W / 2 + 0.13, XB = XA + 2.7, ZS = -4.6, ZF = -0.6, ZB = 1.9, ZN = 5.0, UP = 3.8, TOP = 7.3;
-  return { XA, XB, ZS, ZF, ZB, ZN, UP, TOP, door: { z: 0.66, w: 0.96, h: 2.2 }, bathDoor: { x: 4.2, w: 0.84, h: 2.15 } };
+  return { XA, XB, ZS, ZF, ZB, ZN, UP, TOP, door: { z: 0.66, w: 0.96, h: 2.2 }, bathDoor: { x: 3.5, w: 0.84, h: 2.15 }, lift: { x: XB - 0.52, z: ZB - 0.55, r: 0.48 } };
 };
 
 // Alt kat holü + merdiven + banyo
@@ -64,14 +64,14 @@ export function buildLowerHall(H) {
   plane(XB - XA, ZB - ZF, M.ceiling, (XA + XB) / 2, CEIL, (ZF + ZB) / 2, Math.PI / 2, 0, hall);       // hol tavanı
   plane(XB - XA, ZN - ZB, M.ceiling, (XA + XB) / 2, CEIL - 0.6, (ZB + ZN) / 2, Math.PI / 2, 0, bath); // banyo asma tavan (2,9 m)
   box(XB - XA, UP - CEIL, ZN - ZF, M.plaster, (XA + XB) / 2, (CEIL + UP) / 2, (ZF + ZN) / 2, hall);   // kat döşemesi
-  plane(XB - XA, 1.2 - ZF, oakM, (XA + XB) / 2, UP + 0.002, (ZF + 1.2) / 2, -Math.PI / 2, 0, hall);    // üst kat zemini (merdiven başı)
-  plane(XB - XA, 1.2 - ZS, M.ceiling, (XA + XB) / 2, TOP, (ZS + 1.2) / 2, Math.PI / 2, 0, hall);        // merdiven boşluğu tavanı
+  plane(XB - XA, ZB - ZF, oakM, (XA + XB) / 2, UP + 0.002, (ZF + ZB) / 2, -Math.PI / 2, 0, hall);    // üst kat zemini (merdiven başı)
+  plane(XB - XA, ZB - ZS, M.ceiling, (XA + XB) / 2, TOP, (ZS + ZB) / 2, Math.PI / 2, 0, hall);        // merdiven boşluğu tavanı
 
   // ---- duvarlar ----
   const d = P.door, dz0 = d.z - d.w / 2, dz1 = d.z + d.w / 2;
   const xw = W / 2 + 0.01 + WT / 2;
-  wallX(xw, ZS - WT, dz0, 0, TOP, M.plaster, hall); wallX(xw, dz1, 1.2, 0, TOP, M.plaster, hall); wallX(xw, dz0, dz1, d.h, TOP, M.plaster, hall);
-  wallX(xw, 1.2, ZN + WT, 0, UP, M.plaster, bath);
+  wallX(xw, ZS - WT, dz0, 0, TOP, M.plaster, hall); wallX(xw, dz1, ZB + WT, 0, TOP, M.plaster, hall); wallX(xw, dz0, dz1, d.h, TOP, M.plaster, hall);
+  wallX(xw, ZB + WT, ZN + WT, 0, UP, M.plaster, bath);
   wallX(XB + WT / 2, ZS - WT, ZN + WT, 0, TOP, M.plaster, hall);
   // güney duvarı: yüksek pencere boşluğu
   const wx0 = 3.35, wx1 = 4.75, wy0 = 2.3, wy1 = 6.7, zs = ZS - WT / 2;
@@ -85,7 +85,7 @@ export function buildLowerHall(H) {
   const bd = P.bathDoor, bx0 = bd.x - bd.w / 2, bx1 = bd.x + bd.w / 2, zb = ZB + WT / 2;
   wallZ(zb, XA, bx0, 0, CEIL, M.plaster, hall); wallZ(zb, bx1, XB, 0, CEIL, M.plaster, hall); wallZ(zb, bx0, bx1, bd.h, CEIL, M.plaster, hall);
   wallZ(ZN + WT / 2, XA, XB, 0, UP, M.plaster, bath);
-  wallZ(1.2 + WT / 2, XA, XB, UP, TOP, M.plaster, hall); // merdiven başının arka duvarı
+  wallZ(ZB + WT / 2, XA, XB, UP, TOP, M.plaster, hall); // merdiven başının arka duvarı
   // süpürgelikler
   const skirt = (x0, z0, x1, z1, par) => { const len = Math.hypot(x1 - x0, z1 - z0); const s = box(len, 0.1, 0.015, M.white, (x0 + x1) / 2, 0.05, (z0 + z1) / 2, par); s.rotation.y = -Math.atan2(z1 - z0, x1 - x0); };
   skirt(XA + 0.0, ZF + 0.3, XA + 0.0, dz0, hall); skirt(XA, dz1, XA, ZB, hall); skirt(XB - 0.0, ZS, XB, ZB, hall);
@@ -104,7 +104,7 @@ export function buildLowerHall(H) {
   };
   { const lf = leaf(d.w - 0.02, d.h - 0.01, walnutM); lf.position.set(W / 2 + 0.17, 0, dz0 + 0.02); lf.rotation.y = Math.PI / 2; hall.add(lf); }
   casing(bath, [[0.06, bd.h + 0.06, 0.2, bx0 - 0.03, (bd.h + 0.06) / 2, ZB + WT / 2], [0.06, bd.h + 0.06, 0.2, bx1 + 0.03, (bd.h + 0.06) / 2, ZB + WT / 2], [bd.w + 0.12, 0.06, 0.2, bd.x, bd.h + 0.03, ZB + WT / 2]]);
-  { const lf = leaf(bd.w - 0.02, bd.h - 0.01, walnutM); lf.position.set(bx0 + 0.01, 0, ZB + WT + 0.03); lf.rotation.y = Math.PI; bath.add(lf); }
+  { const lf = leaf(bd.w - 0.02, bd.h - 0.01, walnutM); lf.position.set(bx1 - 0.01, 0, ZB + WT + 0.03); lf.rotation.y = 0; bath.add(lf); }
 
   // ---- U merdiven: yüzer meşe basamaklar, cam korkuluk, pirinç küpeşte ----
   const R = (UP / 20), TR = 0.27, f1x = [XB - 1.05, XB - 0.03], f2x = [XA + 0.03, XA + 1.03], zTop = ZF - 0.1, zLand = zTop - 10 * TR;
@@ -148,11 +148,11 @@ export function buildLowerHall(H) {
     const L1 = new T.PointLight('#ffdcae', 110 * PH.lamps, 0, 1.6); L1.position.set(0, -2.6, 0); ch.add(L1); }
 
   // ---- giriş holü: konsol, lambalar, yuvarlak ayna, halı, zeytin ağacı ----
-  { const cg = new T.Group(); cg.position.set(XB - 0.22, 0, 0.75); hall.add(cg);
-    box(0.4, 0.04, 1.5, marbleTopM, 0, 0.84, 0, cg);
-    box(0.36, 0.03, 1.4, walnutM, 0, 0.3, 0, cg);
-    for (const [lx, lz] of [[-0.17, -0.7], [0.17, -0.7], [-0.17, 0.7], [0.17, 0.7]]) box(0.025, 0.82, 0.025, M.brass, lx, 0.41, lz, cg);
-    for (const lz of [-0.5, 0.5]) {
+  { const cg = new T.Group(); cg.position.set(XB - 0.22, 0, 0.2); hall.add(cg);
+    box(0.4, 0.04, 1.1, marbleTopM, 0, 0.84, 0, cg);
+    box(0.36, 0.03, 1.0, walnutM, 0, 0.3, 0, cg);
+    for (const [lx, lz] of [[-0.17, -0.5], [0.17, -0.5], [-0.17, 0.5], [0.17, 0.5]]) box(0.025, 0.82, 0.025, M.brass, lx, 0.41, lz, cg);
+    for (const lz of [-0.38, 0.38]) {
       cyl(0.06, 0.08, 0.04, M.brass, 0, 0.88, lz, cg, 16); cyl(0.012, 0.012, 0.4, M.brass, 0, 1.08, lz, cg, 8);
       const sh = new T.Mesh(keep(new T.CylinderGeometry(0.11, 0.15, 0.2, 24, 1, true)), std({ color: '#f3ead8', emissive: '#8a6a3a', emissiveIntensity: 0.6, side: T.DoubleSide })); sh.position.set(0, 1.32, lz); cg.add(sh);
     }
@@ -166,7 +166,7 @@ export function buildLowerHall(H) {
     x.fillStyle = '#e7dccb'; x.fillRect(0, 0, 512, 512);
     x.strokeStyle = '#b89f7a'; x.lineWidth = 6; for (let r = 40; r < 256; r += 34) { x.beginPath(); x.arc(256, 256, r, 0, 7); x.stroke(); }
     x.strokeStyle = 'rgba(80,60,40,.25)'; x.lineWidth = 2; for (let i = 0; i < 24; i++) { x.beginPath(); x.moveTo(256, 256); x.lineTo(256 + Math.cos(i / 24 * 6.283) * 256, 256 + Math.sin(i / 24 * 6.283) * 256); x.stroke(); }
-    const rug = new T.Mesh(keep(new T.CircleGeometry(1.0, 64)), std({ map: keep(canvasTex(rc)), roughness: 1 })); rug.rotation.x = -Math.PI / 2; rug.position.set((XA + XB) / 2 - 0.1, 0.004, 0.65); hall.add(rug); }
+    const rug = new T.Mesh(keep(new T.CircleGeometry(1.0, 64)), std({ map: keep(canvasTex(rc)), roughness: 1 })); rug.rotation.x = -Math.PI / 2; rug.position.set((XA + XB) / 2 - 0.35, 0.004, 0.45); hall.add(rug); }
   { const tr = new T.Group(); tr.position.set(XA + 0.5, 0, -2.0); hall.add(tr);
     cyl(0.26, 0.2, 0.5, std({ color: '#2e2b28', roughness: 0.6 }), 0, 0.25, 0, tr, 24);
     const tk = cyl(0.03, 0.05, 1.1, M.dark, 0, 1.0, 0, tr, 8); tk.rotation.z = 0.08;
@@ -176,20 +176,39 @@ export function buildLowerHall(H) {
   { box(0.42, 0.06, 1.2, oakM, XA + 0.3, 0.45, -3.3, hall); box(0.42, 0.42, 0.06, M.dark, XA + 0.3, 0.21, -3.85, hall); box(0.42, 0.42, 0.06, M.dark, XA + 0.3, 0.21, -2.75, hall);
     const cu = new T.Mesh(pillowGeo(0.4, 0.08, 1.1, 0.5), M.fabric); cu.position.set(XA + 0.3, 0.52, -3.3); hall.add(cu); }
   // hol tavan lambası (pirinç halka, opal küreler)
-  { const pg = new T.Group(); pg.position.set((XA + XB) / 2, CEIL, 0.65); hall.add(pg);
+  { const pg = new T.Group(); pg.position.set((XA + XB) / 2 - 0.35, CEIL, 0.45); hall.add(pg);
     cyl(0.006, 0.006, 0.5, M.metal, 0, -0.25, 0, pg, 6);
     const ring = new T.Mesh(keep(new T.TorusGeometry(0.32, 0.015, 8, 48)), M.brass); ring.rotation.x = Math.PI / 2; ring.position.y = -0.55; pg.add(ring);
     for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283, s2 = new T.Mesh(keep(new T.SphereGeometry(0.06, 14, 10)), glowM); s2.position.set(Math.cos(a) * 0.32, -0.6, Math.sin(a) * 0.32); pg.add(s2); }
     const FL = new T.PointLight('#ffe3bd', 40 * PH.lamps, 0, 1.5); FL.position.y = -0.75; pg.add(FL);
   }
   // üst kat merdiven başı: konsol ve tablo
-  { box(1.4, 0.04, 0.38, marbleTopM, (XA + XB) / 2 + 0.3, UP + 0.8, 1.0, hall);
-    for (const lx of [-0.62, 0.62]) box(0.03, 0.8, 0.3, M.brass, (XA + XB) / 2 + 0.3 + lx, UP + 0.4, 1.0, hall);
+  { box(1.4, 0.04, 0.38, marbleTopM, XA + 0.85, UP + 0.8, ZB - 0.2, hall);
+    for (const lx of [-0.62, 0.62]) box(0.03, 0.8, 0.3, M.brass, XA + 0.85 + lx, UP + 0.4, ZB - 0.2, hall);
     const ac = document.createElement('canvas'); ac.width = 400; ac.height = 520; const x = ac.getContext('2d');
     const gr = x.createLinearGradient(0, 0, 400, 520); gr.addColorStop(0, '#d9c3a0'); gr.addColorStop(1, '#8c6b4f'); x.fillStyle = gr; x.fillRect(0, 0, 400, 520);
     x.fillStyle = 'rgba(40,30,25,.75)'; x.beginPath(); x.arc(200, 230, 120, 0, 7); x.fill(); x.fillStyle = '#efe3cf'; x.fillRect(60, 380, 280, 14);
-    plane(1.0, 1.3, std({ map: keep(canvasTex(ac)), roughness: 0.8 }), (XA + XB) / 2 + 0.3, UP + 1.85, 1.19, 0, Math.PI, hall);
-    box(1.08, 1.38, 0.03, M.brass, (XA + XB) / 2 + 0.3, UP + 1.85, 1.2, hall); }
+    plane(1.0, 1.3, std({ map: keep(canvasTex(ac)), roughness: 0.8 }), XA + 0.85, UP + 1.85, ZB - 0.01, 0, Math.PI, hall);
+    box(1.08, 1.38, 0.03, M.brass, XA + 0.85, UP + 1.85, ZB, hall); }
+
+  // ---- ev asansörü: pirinç çerçeveli silindir cam kabin, tüm katlara ----
+  { const Lf = P.lift, lg = new T.Group(); lg.position.set(Lf.x, 0, Lf.z); hall.add(lg);
+    const open0 = Math.atan2(-0.82, -0.57), gap = 1.15, H = TOP - 0.02;
+    const tube = new T.Mesh(keep(new T.CylinderGeometry(Lf.r, Lf.r, H, 48, 1, true, open0 + gap / 2, Math.PI * 2 - gap)), std({ color: '#e6f2f0', roughness: 0.03, transparent: true, opacity: 0.2, side: T.DoubleSide }));
+    tube.position.y = H / 2; lg.add(tube);
+    const ringG = keep(new T.TorusGeometry(Lf.r + 0.015, 0.022, 10, 56));
+    for (const y of [0.03, 2.25, CEIL, UP + 0.03, UP + 2.25, H - 0.03]) { const rg = new T.Mesh(ringG, M.brass); rg.rotation.x = Math.PI / 2; rg.position.y = y; lg.add(rg); }
+    for (const a of [open0 + gap / 2, open0 - gap / 2, open0 + Math.PI]) cyl(0.022, 0.022, H, M.brass, Math.sin(a) * (Lf.r + 0.015), H / 2, Math.cos(a) * (Lf.r + 0.015), lg, 10);
+    // kabin: zemin, tavan ışığı, küpeşte
+    cyl(Lf.r - 0.01, Lf.r - 0.01, 0.06, oakM, 0, 0.03, 0, lg, 40);
+    cyl(Lf.r - 0.02, Lf.r - 0.02, 0.05, M.white, 0, 2.27, 0, lg, 40);
+    const cl = new T.Mesh(keep(new T.CircleGeometry(Lf.r - 0.1, 32)), ledM); cl.rotation.x = Math.PI / 2; cl.position.y = 2.24; lg.add(cl);
+    const hr = new T.Mesh(keep(new T.TorusGeometry(Lf.r - 0.05, 0.012, 8, 40, Math.PI * 2 - gap - 0.4)), M.brass); hr.rotation.set(Math.PI / 2, 0, -(open0 + gap / 2 + 0.2) + Math.PI / 2); hr.position.y = 0.95; lg.add(hr);
+    // kat düğme paneli (kapının yanında)
+    const pa = open0 + gap / 2 + 0.12; const pn = box(0.07, 0.3, 0.02, std({ color: '#1d1f22', roughness: 0.3 }), Math.sin(pa) * (Lf.r + 0.05), 1.2, Math.cos(pa) * (Lf.r + 0.05), lg); pn.rotation.y = pa;
+    for (let i = 0; i < 4; i++) { const bt = new T.Mesh(keep(new T.CircleGeometry(0.012, 12)), ledM); bt.position.set(Math.sin(pa) * (Lf.r + 0.062), 1.1 + i * 0.065, Math.cos(pa) * (Lf.r + 0.062)); bt.rotation.y = pa; lg.add(bt); }
+    lg.traverse(o => { o.userData.spot = 'lift'; o.userData.noSunShadow = true; });
+  }
 
   // ---- banyo ----
   const bathH = CEIL - 0.6;
@@ -256,7 +275,7 @@ export function buildLowerHall(H) {
   { const BL = new T.PointLight('#fff0dc', 28 * PH.lamps, 0, 1.5); BL.position.set((XA + XB) / 2, bathH - 0.35, (ZB + ZN) / 2); bath.add(BL); }
 
   // dokununca gidilecek yerler
-  hall.traverse(o => { if (o.isMesh) { o.userData.spot = 'hall'; o.userData.noSunShadow = true; } });
+  hall.traverse(o => { if (o.isMesh) { if (o.userData.spot !== 'lift') o.userData.spot = 'hall'; o.userData.noSunShadow = true; } });
   bath.traverse(o => { if (o.isMesh) { o.userData.spot = 'bath'; o.userData.noSunShadow = true; } });
   return root;
 }

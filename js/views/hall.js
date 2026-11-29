@@ -1,7 +1,7 @@
 // 🏛 3D Çalışma Odası (three.js): U biçiminde tavana kadar kitaplık, ortada çalışma masası, diğer yarıda oturma köşesi.
 // Kaydırarak etrafa bakılır; rafa dokununca ona yürünür; kitaba dokununca raftan çıkar ve bilgi kartı açılır.
 import { state, displayTitle, genreColor, colorFor } from '../store.js';
-import { $, $$, coverUrlOf, coverKeyOf, toast } from '../ui.js';
+import { $, $$, coverUrlOf, coverKeyOf, toast, sheet } from '../ui.js';
 import { db } from '../db.js';
 import { buildLowerHall, zoneGraph, LOWER } from './house.js';
 import { groups, buildLeads, seriesKey, colorKey, hash, lastName, colors, saveColors, dominantColor, lum, openBookPopup } from './shelf.js';
@@ -262,7 +262,7 @@ function drawSpine(x, cx, cy, b) {
 const BAYW = 0.88, SLOTW = BAYW - 0.05, NS = 5, NA = 5; // kısa duvar ve her kolda bölme sayısı
 const ROOMW = 2 * CD + NS * BAYW, HALF = 5.0, CEIL = 3.5;
 const DOOR = { z: 0.66, w: 0.96, h: 2.2 };
-const V = { garden: { p: [-3.3, 1.6, 2.5], yaw: -0.78, pitch: -0.14 }, lib: { p: [0, 1.6, 1.5], yaw: 0, pitch: 0.12 }, desk: { p: [0, 1.18, -3.2], yaw: Math.PI, pitch: -0.08 }, sofa: { p: [-1.9, 1.12, 3.0], yaw: 1.38, pitch: 0.02 }, window: { p: [0.2, 1.6, 2.2], yaw: Math.PI, pitch: 0.04 }, hall: { p: [3.75, 1.6, 1.55], yaw: 0.18, pitch: 0.24 }, bath: { p: [3.35, 1.6, 2.3], yaw: 2.35, pitch: -0.08 } };
+const V = { garden: { p: [-3.3, 1.6, 2.5], yaw: -0.78, pitch: -0.14 }, lib: { p: [0, 1.6, 1.5], yaw: 0, pitch: 0.12 }, desk: { p: [0, 1.18, -3.2], yaw: Math.PI, pitch: -0.08 }, sofa: { p: [-1.9, 1.12, 3.0], yaw: 1.38, pitch: 0.02 }, window: { p: [0.2, 1.6, 2.2], yaw: Math.PI, pitch: 0.04 }, hall: { p: [3.75, 1.6, 1.55], yaw: 0.18, pitch: 0.24 }, bath: { p: [3.35, 1.6, 2.3], yaw: 2.35, pitch: -0.08 }, lift: { p: [4.85, 1.62, 1.35], yaw: -0.96, pitch: 0 } };
 
 export async function renderHall(view) {
   let mode = localStorage.getItem(LS_MODE) || 'genre';
@@ -1497,7 +1497,18 @@ export async function renderHall(view) {
       pullOut(it); return;
     }
     if (o.userData.bay != null) { walkToBay(o.userData.bay); return; }
+    if (o.userData.spot === 'lift') { openLift(); return; }
     if (o.userData.spot) goView(o.userData.spot);
+  }
+  // Asansör: kabine gir, kat seç (henüz yapılmamış katlar "yakında")
+  const FLOORS = [['lower', 'Alt kat', 'Çalışma odası · kış bahçesi · banyo', true], ['f1', '1. kat', 'Giriş · mutfak · oturma odası · bahçe terası', false], ['f2', '2. kat', 'Ebeveyn odası · misafir odası · banyo', false], ['roof', '3. kat', 'Kapalı cam teras', false]];
+  function openLift() {
+    goView('lift');
+    setTimeout(() => sheet({
+      title: '🛗 Asansör',
+      body: `<div class="list">${FLOORS.map(([k, t, d, ok]) => `<button class="row" data-floor="${k}" style="width:100%;border:0;background:none;text-align:left" ${ok ? '' : 'disabled'}><div class="body"><div class="t">${t}${k === 'lower' ? ' · buradasın' : ''}</div><div class="s">${d}${ok ? '' : ' · yakında'}</div></div></button>`).join('')}</div>`,
+      onMount: (el, close) => $$('[data-floor]', el).forEach(b => b.addEventListener('click', () => { close(); if (b.dataset.floor === 'lower') goView('hall'); })),
+    }), 900);
   }
   function pullOut(it) {
     const atl = world.userData.atlases[it.atlas];
