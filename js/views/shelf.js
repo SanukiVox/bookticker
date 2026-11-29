@@ -6,17 +6,17 @@ import { fileSummary, progressOf } from '../files.js';
 const MODES = { genre: 'Tür', author: 'Yazar', status: 'Durum' };
 const LS_MODE = 'shelf.mode', LS_COL = 'shelf.colors.v1';
 
-const hash = s => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.codePointAt(0), 16777619) >>> 0; return h; };
+export const hash = s => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.codePointAt(0), 16777619) >>> 0; return h; };
 const collator = new Intl.Collator('tr', { sensitivity: 'base', numeric: true });
-const lastName = a => { const p = String(a || '').split('&')[0].trim().split(/\s+/); return p[p.length - 1] || ''; };
+export const lastName = a => { const p = String(a || '').split('&')[0].trim().split(/\s+/); return p[p.length - 1] || ''; };
 
-let colors = {};
+export let colors = {};
 try { colors = JSON.parse(localStorage.getItem(LS_COL) || '{}'); } catch { colors = {}; }
 let saveT = 0;
-const saveColors = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(LS_COL, JSON.stringify(colors)); } catch { /* dolu */ } }, 800); };
+export const saveColors = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(LS_COL, JSON.stringify(colors)); } catch { /* dolu */ } }, 800); };
 
 // ---------- Renk: kapağın baskın rengi ----------
-async function dominantColor(url) {
+export async function dominantColor(url) {
   const img = new Image();
   img.crossOrigin = 'anonymous';
   img.decoding = 'async';
@@ -36,12 +36,12 @@ async function dominantColor(url) {
   const hex = v => Math.round(Math.max(0, Math.min(255, (v / w) * k))).toString(16).padStart(2, '0');
   return `#${hex(r)}${hex(g)}${hex(b)}`;
 }
-const lum = hex => { const n = parseInt(hex.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; };
+export const lum = hex => { const n = parseInt(hex.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; };
 
 // Seri: aynı yazarın aynı serisi tek renk (serinin ilk kitabının kapağından), aynı boy ve süs
-const seriesKey = b => (b.series ? `${b.author || ''}|${b.series}` : '');
+export const seriesKey = b => (b.series ? `${b.author || ''}|${b.series}` : '');
 let leads = new Map();
-function buildLeads() {
+export function buildLeads() {
   leads = new Map();
   for (const b of state.books) {
     const sk = seriesKey(b); if (!sk) continue;
@@ -49,8 +49,8 @@ function buildLeads() {
     if (!cur || o < (Number(cur.seriesOrder) || 999) || (!coverKeyOf(cur) && coverKeyOf(b))) leads.set(sk, b);
   }
 }
-const colorKey = b => { const sk = seriesKey(b), L = sk && leads.get(sk); return (L && coverKeyOf(L)) || coverKeyOf(b); };
-function spineColor(b) {
+export const colorKey = b => { const sk = seriesKey(b), L = sk && leads.get(sk); return (L && coverKeyOf(L)) || coverKeyOf(b); };
+export function spineColor(b) {
   const k = colorKey(b);
   if (k && colors[k]) return colors[k];
   const sk = seriesKey(b);
@@ -62,7 +62,7 @@ function sortBooks(list) {
   return list.slice().sort((a, b) => collator.compare(lastName(a.author), lastName(b.author)) || collator.compare(a.author || '', b.author || '')
     || collator.compare(a.series || '~', b.series || '~') || (Number(a.seriesOrder) || 999) - (Number(b.seriesOrder) || 999) || collator.compare(displayTitle(a), displayTitle(b)));
 }
-function groups(mode) {
+export function groups(mode) {
   const books = state.books;
   const map = new Map();
   const add = (k, b) => { if (!map.has(k)) map.set(k, []); map.get(k).push(b); };
@@ -135,7 +135,7 @@ export async function renderShelf(view) {
     view.innerHTML = `<div class="shelf-room">
       <div class="shelf-top">
         <a class="icon-btn" href="#/" aria-label="Geri"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></a>
-        <b>Kütüphane</b>
+        <b>Kütüphane</b><a class="icon-btn" href="#/hall" title="3D salon" aria-label="3D okuma salonu" style="font-size:19px">🏛</a>
         <div class="seg mini">${Object.entries(MODES).map(([k, l]) => `<button class="${k === mode ? 'on' : ''}" data-mode="${k}">${l}</button>`).join('')}</div>
       </div>
       <div class="aisle" id="aisle">${deskHTML()}${gs.map(caseHTML).join('')}</div>
@@ -210,8 +210,13 @@ async function openBook(el, view) {
   const b = state.books.find(x => x.id === el.dataset.id);
   if (!b) return;
   el.classList.add('pulled');
+  openBookPopup(b, { color: getComputedStyle(el).getPropertyValue('--c'), onClose: () => el.classList.remove('pulled') });
+  void view;
+}
+
+export function openBookPopup(b, { color, onClose } = {}) {
   const h = hash(b.id), thick = 20 + (h % 15);
-  const col = getComputedStyle(el).getPropertyValue('--c') || spineColor(b);
+  const col = (color || '').trim() || spineColor(b);
   const k = coverKeyOf(b);
   const st = statusInfo(b.status);
   const pct = b.status === 'Okunuyor' ? progressOf(b) : null;
@@ -254,10 +259,9 @@ async function openBook(el, view) {
 
   const close = () => {
     ov.classList.remove('in'); ov.classList.add('out');
-    el.classList.remove('pulled');
+    onClose?.();
     setTimeout(() => ov.remove(), 380);
   };
   ov.addEventListener('click', e => { if (e.target === ov || e.target.closest('[data-x]')) close(); });
   $$('a', ov).forEach(a => a.addEventListener('click', () => setTimeout(() => ov.remove(), 50)));
-  void view;
 }

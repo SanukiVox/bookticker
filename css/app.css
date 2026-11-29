@@ -797,3 +797,24 @@ body.shelf-mode #view { padding: 0; max-width: none; }
 .spine .n { position: absolute; top: 3px; left: 0; right: 0; text-align: center; font: 700 8.5px/1 var(--serif, Georgia, serif); opacity: .9; }
 .spine.ser.band1::after { top: 15%; }
 .spine .fav { top: auto; bottom: 16px; }
+
+/* ================= 🏛 3D Okuma Salonu ================= */
+.hall { position: fixed; inset: 0 0 calc(var(--tabbar-h) + var(--safe-bottom)) 0; background: #120b07; overflow: hidden; color: #f3e6d3; }
+#hall-cv { display: block; width: 100%; height: 100%; touch-action: none; }
+.hall-top { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 8px; padding: calc(var(--safe-top) + 8px) 10px 18px;
+  background: linear-gradient(rgba(10,6,3,.75), rgba(10,6,3,0)); pointer-events: none; }
+.hall-top > * { pointer-events: auto; }
+.hall-top > b { flex: 1; font-family: var(--serif, Georgia, serif); font-size: 19px; }
+.hall-top .icon-btn { color: #f3e6d3; }
+.hall-top .icon-btn svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 2; }
+.hall-top .seg.mini { margin: 0; background: rgba(255,255,255,.1); }
+.hall-top .seg.mini button { color: #e9d9c2; padding: 6px 10px; font-size: 13px; }
+.hall-top .seg.mini button.on { background: #f3e6d3; color: #2a1c13; }
+.hall-hint { position: absolute; left: 50%; bottom: 64px; transform: translateX(-50%); width: max-content; max-width: 90%; text-align: center; font-size: 13px; padding: 8px 14px; border-radius: 999px;
+  background: rgba(20,12,6,.7); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); transition: opacity .6s; pointer-events: none; }
+.hall-hint.gone { opacity: 0; }
+.hall-bar { position: absolute; left: 0; right: 0; bottom: 12px; display: flex; justify-content: center; gap: 8px; pointer-events: none; }
+.hall-btn { pointer-events: auto; border: 0; border-radius: 999px; padding: 9px 16px; font-size: 14px; font-weight: 600; background: #e9d29a; color: #2a1c13; box-shadow: 0 4px 14px rgba(0,0,0,.5); }
+.hall-btn.ghost { background: rgba(20,12,6,.65); color: #f3e6d3; }
+.hall-btn[hidden] { display: none; }
+.hall-load { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: var(--serif, Georgia, serif); font-size: 18px; background: #120b07; }

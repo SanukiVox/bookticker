@@ -36,6 +36,7 @@ const routes = [
   [/^\/year(?:\/(\d{4}))?$/, renderYear, 'reading'],
   [/^\/pick$/, renderPick, 'reading'],
   [/^\/shelf$/, async v => (await import('./views/shelf.js')).renderShelf(v), 'library'],
+  [/^\/hall$/, async v => (await import('./views/hall.js')).renderHall(v), 'library'],
   [/^\/giris$/, async v => (await import('./views/sharing.js')).renderLogin(v), 'settings'],
   [/^\/paylasim$/, async v => (await import('./views/sharing.js')).renderSharingAdmin(v), 'settings'],
   [/^\/bildirim$/, async v => (await import('./views/notify.js')).renderNotify(v), 'settings'],
@@ -79,7 +80,7 @@ async function route() {
 // Veri değişince açık ekranı yenile (düzenleme ekranı hariç; o kendi durumunu tutar).
 let pending = false;
 onChange(() => {
-  if (pending || parse().path.startsWith('/edit/') || parse().path.startsWith('/listen/') || parse().path.startsWith('/read/') || parse().path === '/chat' || parse().path === '/pick' || parse().path === '/shelf' || (parse().path.startsWith('/vocab') && location.hash.includes('review=1'))) return;
+  if (pending || parse().path.startsWith('/edit/') || parse().path.startsWith('/listen/') || parse().path.startsWith('/read/') || parse().path === '/chat' || parse().path === '/pick' || parse().path === '/shelf' || parse().path === '/hall' || (parse().path.startsWith('/vocab') && location.hash.includes('review=1'))) return;
   pending = true;
   requestAnimationFrame(async () => {
     pending = false;

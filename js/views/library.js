@@ -51,7 +51,7 @@ export async function renderLibrary(view, [tab = 'books']) {
   view.innerHTML = `
     <div class="page-head"><h1>Kitaplığım</h1>
       <div class="actions">${tab === 'books' && total ? `<button class="icon-btn" id="toggle-view" aria-label="Görünümü değiştir">${v === 'grid' ? ICON.list : ICON.grid}</button>` : ''}
-      ${total ? '<a class="icon-btn" href="#/shelf" aria-label="3D kütüphane" title="3D kütüphane" style="font-size:20px">🏛</a>' : ''}<a class="icon-btn" href="#/search" aria-label="Ara">${ICON.search}</a></div></div>
+      ${total ? '<a class="icon-btn" href="#/hall" aria-label="3D okuma salonu" title="3D okuma salonu" style="font-size:20px">🏛</a>' : ''}<a class="icon-btn" href="#/search" aria-label="Ara">${ICON.search}</a></div></div>
     ${tabs}${body}`;
 
   $$('[data-go]', view).forEach(b => b.addEventListener('click', () => location.replace(`#/library/${b.dataset.go}`)));
