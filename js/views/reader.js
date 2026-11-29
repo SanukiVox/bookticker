@@ -226,16 +226,28 @@ export async function renderReader(view, [id], query) {
     stopSel = watchSelection(stage, root, { lang: () => book.file.lang, onSave: e => addWord(book, e), isSaved: w => !!findWord(book, w),
       onHighlight: async opts => { const h = await newHighlight(book, ctrl, opts); if (h) toast(h.note ? '📝 Not eklendi' : '🖍 Vurgulandı'); return !!h; } });
     $$('.r-tap', root).forEach(strip => {
-      let t0 = null, swiped = false, wheelAt = 0;
-      strip.addEventListener('touchstart', e => { const t = e.changedTouches[0]; t0 = { x: t.clientX, y: t.clientY }; swiped = false; }, { passive: true });
-      strip.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
-      strip.addEventListener('touchend', e => {
+      let t0 = null, swiped = false, wheelAt = 0, curling = false;
+      strip.addEventListener('touchstart', e => { const t = e.changedTouches[0]; t0 = { x: t.clientX, y: t.clientY, at: performance.now() }; swiped = false; curling = false; }, { passive: true });
+      strip.addEventListener('touchmove', e => {
+        e.preventDefault();
         if (!t0) return;
         const t = e.changedTouches[0], dx = t.clientX - t0.x, dy = t.clientY - t0.y;
+        if (curling) { ctrl.curlMove?.(dx, dy); return; }
+        if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) && ctrl.curlBegin) {
+          // sağ şeritte sola çekmek ileri, sol şeritte sağa çekmek geri
+          const dir = dx < 0 ? 1 : -1;
+          if (ctrl.curlBegin(dir, t0.y)) { curling = true; swiped = true; activity(); ctrl.curlMove(dx, dy); }
+        }
+      }, { passive: false });
+      strip.addEventListener('touchend', e => {
+        if (!t0) return;
+        const t = e.changedTouches[0], dx = t.clientX - t0.x, dy = t.clientY - t0.y, dt = performance.now() - t0.at;
         t0 = null;
+        if (curling) { curling = false; ctrl.curlEnd(dx, dt); return; }
         if (Math.abs(dx) > 30 && Math.abs(dx) > Math.abs(dy)) { swiped = true; activity(); dx < 0 ? ctrl.next() : ctrl.prev(); }
         else if (Math.abs(dy) > 50) { swiped = true; activity(); dy < 0 ? ctrl.next() : ctrl.prev(); }
       });
+      strip.addEventListener('touchcancel', () => { t0 = null; if (curling) { curling = false; ctrl.curlEnd(0, 1e9); } });
       strip.addEventListener('click', () => { if (swiped) { swiped = false; return; } tap(strip.dataset.zone); });
       strip.addEventListener('wheel', e => {
         e.preventDefault();
@@ -653,9 +665,99 @@ async function openEpub(stage, blob, book, { onLocation, onTap, start, onStuck }
     layer.remove();
   }
 
+  // Görünen sayfayı tuvale çiz (kelime kelime, kitabın kendi yazı tipiyle; resimler dahil)
+  function rasterize() {
+    const cap = capture();
+    const src = stage.querySelector('iframe');
+    const d = src?.contentDocument, win = src?.contentWindow;
+    if (!cap || !d?.body) return null;
+    const W = Math.round(cap.box.w), H = Math.round(cap.box.h), dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const c = d.createElement('canvas'); c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
+    const x = c.getContext('2d'); x.scale(dpr, dpr);
+    x.fillStyle = win.getComputedStyle(d.body).backgroundColor || THEMES[rs().theme].bg;
+    if (/rgba\(0, 0, 0, 0\)|transparent/.test(x.fillStyle)) x.fillStyle = THEMES[rs().theme].bg;
+    x.fillRect(0, 0, W, H);
+    const ox = cap.fx, oy = cap.fy;
+    const vis = q => q.width > 0 && q.right + ox > 0 && q.left + ox < W && q.bottom + oy > 0 && q.top + oy < H;
+    for (const img of [...d.images, ...d.querySelectorAll('image')]) {
+      try {
+        const q = img.getBoundingClientRect(); if (!vis(q)) continue;
+        if (img.tagName.toLowerCase() === 'image') { const href = img.getAttribute('href') || img.getAttributeNS('http://www.w3.org/1999/xlink', 'href'); const im = new Image(); im.src = href; if (im.complete) x.drawImage(im, q.left + ox, q.top + oy, q.width, q.height); }
+        else if (img.complete) x.drawImage(img, q.left + ox, q.top + oy, q.width, q.height);
+      } catch { /* yok */ }
+    }
+    const rg = d.createRange(), wk = d.createTreeWalker(d.body, NodeFilter.SHOW_TEXT);
+    let n;
+    const fontOf = cs => `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    while ((n = wk.nextNode())) {
+      const t = n.nodeValue; if (!t || !t.trim()) continue;
+      rg.selectNodeContents(n);
+      let any = false; for (const q of rg.getClientRects()) if (vis(q)) { any = true; break; }
+      if (!any) continue;
+      const cs = win.getComputedStyle(n.parentElement);
+      if (cs.visibility === 'hidden') continue;
+      x.font = fontOf(cs); x.fillStyle = cs.color; x.textBaseline = 'alphabetic';
+      const mt = x.measureText('Hgİ'), asc = mt.fontBoundingBoxAscent || parseFloat(cs.fontSize) * 0.8, desc = mt.fontBoundingBoxDescent || parseFloat(cs.fontSize) * 0.22;
+      const draw = (w, q) => x.fillText(w, q.left + ox, q.top + oy + (q.height - (asc + desc)) / 2 + asc);
+      const re = /\S+/g; let m;
+      while ((m = re.exec(t))) {
+        rg.setStart(n, m.index); rg.setEnd(n, m.index + m[0].length);
+        const qs = rg.getClientRects();
+        if (qs.length === 1) { if (vis(qs[0])) draw(m[0], qs[0]); }
+        else for (let k = 0; k < m[0].length; k++) { rg.setStart(n, m.index + k); rg.setEnd(n, m.index + k + 1); const q = rg.getBoundingClientRect(); if (vis(q)) draw(m[0][k], q); }
+      }
+    }
+    return { canvas: c, cap };
+  }
+
+  // ---- Kıvırarak çevirme (tek sayfa): parmak takip eder ----
+  let curl = null, curlReady = null, curlBusy = false, pend = null;
+  const curlOk = () => flipOn() && !spreadNow;
+  function curlBegin(dir, y) {
+    if (!curlOk() || curlBusy || turning || flipping) return false;
+    curlBusy = true;
+    curlReady = (async () => {
+      const A = rasterize();
+      if (!A) return false;
+      const layer = flipLayer(A.cap);
+      Object.assign(A.canvas.style, { position: 'absolute', inset: '0', width: '100%', height: '100%' });
+      layer.appendChild(A.canvas);
+      const rect = layer.getBoundingClientRect();
+      try { await turnRaw(dir); } catch { /* yok */ }
+      const B = rasterize();
+      if (!B) { layer.remove(); return false; }
+      const { createCurl } = await import('../pagecurl.js');
+      curl = createCurl({ top: dir > 0 ? A.canvas : B.canvas, bottom: dir > 0 ? B.canvas : A.canvas, rect, mode: dir > 0 ? 'fwd' : 'back',
+        cornerY: y == null ? rect.height * 0.92 : (y - rect.top > rect.height / 2 ? rect.height : 0), host: stage.parentElement });
+      curl.dir = dir;
+      layer.remove();
+      if (pend) curl.move(pend[0], pend[1]);
+      return true;
+    })().catch(() => false);
+    return true;
+  }
+  function curlMove(dx, dy) { if (curl) curl.move(dx, dy); else pend = [dx, dy]; }
+  async function curlEnd(dx, dt) {
+    const ok = await curlReady;
+    if (!ok || !curl) { curl = null; pend = null; curlBusy = false; stage.querySelectorAll('.flip-wrap').forEach(x => x.remove()); return; }
+    const c = curl, fast = dt < 300 && Math.abs(dx) > 30;
+    const complete = c.dir > 0 ? (c.progress() > 0.3 || (fast && dx < 0)) : (c.progress() < 0.7 || (fast && dx > 0));
+    await c.finish(complete);
+    if (!complete) { try { await turnRaw(-c.dir); } catch { /* yok */ } }
+    c.destroy(); curl = null; pend = null; curlBusy = false;
+  }
+  async function curlAuto(dir) {
+    if (!curlBegin(dir, null)) return false;
+    const ok = await curlReady;
+    if (!ok || !curl) { curl = null; curlBusy = false; stage.querySelectorAll('.flip-wrap').forEach(x => x.remove()); return true; }
+    await curl.auto(); curl.destroy(); curl = null; pend = null; curlBusy = false;
+    return true;
+  }
+
   let flipping = false;
   async function turn(dir) {
-    if (turning || flipping) return;
+    if (turning || flipping || curlBusy) return;
+    if (curlOk()) { if (await curlAuto(dir)) return; }
     if (flipOn()) {
       flipping = true;
       try { await flipTurn(dir, () => turnRaw(dir)); } catch (e) { console.warn('çevirme efekti', e); stage.querySelectorAll('.flip-wrap').forEach(x => x.remove()); }
@@ -738,6 +840,7 @@ async function openEpub(stage, blob, book, { onLocation, onTap, start, onStuck }
   return {
     next: () => turn(1),
     prev: () => turn(-1),
+    curlBegin, curlMove, curlEnd,
     goto: loc => rendition.display(loc),
     gotoToc: t => rendition.display(t.href),
     toc: async () => flat,
