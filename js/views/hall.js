@@ -261,7 +261,7 @@ function drawSpine(x, cx, cy, b) {
 const BAYW = 0.88, SLOTW = BAYW - 0.05, NS = 5, NA = 5; // kısa duvar ve her kolda bölme sayısı
 const ROOMW = 2 * CD + NS * BAYW, HALF = 5.0, CEIL = 3.5;
 const DOOR = { z: 0.66, w: 0.96, h: 2.2 };
-const V = { garden: { p: [-3.3, 1.6, 2.5], yaw: -0.78, pitch: -0.14 }, lib: { p: [0, 1.6, 1.5], yaw: 0, pitch: 0.12 }, desk: { p: [0, 1.18, -3.2], yaw: Math.PI, pitch: -0.08 }, sofa: { p: [-1.9, 1.12, 3.0], yaw: 1.0, pitch: 0.02 }, window: { p: [0.2, 1.6, 2.2], yaw: Math.PI, pitch: 0.04 } };
+const V = { garden: { p: [-3.3, 1.6, 2.5], yaw: -0.78, pitch: -0.14 }, lib: { p: [0, 1.6, 1.5], yaw: 0, pitch: 0.12 }, desk: { p: [0, 1.18, -3.2], yaw: Math.PI, pitch: -0.08 }, sofa: { p: [-1.9, 1.12, 3.0], yaw: 1.38, pitch: 0.02 }, window: { p: [0.2, 1.6, 2.2], yaw: Math.PI, pitch: 0.04 } };
 
 export async function renderHall(view) {
   let mode = localStorage.getItem(LS_MODE) || 'genre';
@@ -669,24 +669,24 @@ export async function renderHall(view) {
 
     // ---- çalışma masası (U'nun ortası; oturan kişinin sırtı kısa duvara) ----
     const desk = new T.Group(); desk.position.set(0, 0, -2.5); desk.userData.spot = 'desk';
-    box(1.45, 0.05, 0.75, M.wood, 0, 0.76, 0, desk);
-    box(1.35, 0.14, 0.05, M.dark, 0, 0.67, 0.33, desk);
-    for (const [lx, lz] of [[-0.66, -0.32], [0.66, -0.32], [-0.66, 0.32], [0.66, 0.32]]) box(0.06, 0.74, 0.06, M.dark, lx, 0.37, lz, desk);
-    cyl(0.08, 0.1, 0.03, M.brass, -0.52, 0.8, 0.1, desk, 16); cyl(0.012, 0.012, 0.36, M.brass, -0.52, 0.98, 0.1, desk, 8);
+    box(2.1, 0.05, 0.9, M.wood, 0, 0.76, 0, desk);
+    box(2.0, 0.14, 0.05, M.dark, 0, 0.67, 0.4, desk);
+    for (const [lx, lz] of [[-0.99, -0.39], [0.99, -0.39], [-0.99, 0.39], [0.99, 0.39]]) box(0.06, 0.74, 0.06, M.dark, lx, 0.37, lz, desk);
+    cyl(0.08, 0.1, 0.03, M.brass, -0.9, 0.8, -0.24, desk, 16); cyl(0.012, 0.012, 0.36, M.brass, -0.9, 0.98, -0.24, desk, 8);
     const shade = new T.Mesh(keep(new T.CylinderGeometry(0.07, 0.17, 0.14, 24, 1, true)), keep(new T.MeshStandardMaterial({ color: '#1f5a3a', emissive: '#0d2a1a', side: T.DoubleSide })));
-    shade.position.set(-0.52, 1.18, 0.1); desk.add(shade);
-    const bl = new T.Mesh(keep(new T.SphereGeometry(0.04, 12, 8)), M.bulb); bl.position.set(-0.52, 1.13, 0.1); desk.add(bl);
-    const dl = new T.PointLight('#ffd28a', 3.2 * PH.lamps, 0, 2); dl.position.set(-0.52, 1.08, 0.1); desk.add(dl);
+    shade.position.set(-0.9, 1.18, -0.24); desk.add(shade);
+    const bl = new T.Mesh(keep(new T.SphereGeometry(0.04, 12, 8)), M.bulb); bl.position.set(-0.9, 1.13, -0.24); desk.add(bl);
+    const dl = new T.PointLight('#ffd28a', 3.2 * PH.lamps, 0, 2); dl.position.set(-0.9, 1.08, -0.24); desk.add(dl);
     const reading = state.books.filter(b => b.status === 'Okunuyor').slice(0, 6);
     reading.forEach((b, i) => {
       const side = keep(new T.MeshStandardMaterial({ color: spineHex(b) })), coverM = keep(new T.MeshStandardMaterial({ color: spineHex(b) }));
       const bk = new T.Mesh(keep(new T.BoxGeometry(0.16, 0.03, 0.23)), [side, M.pages, coverM, side, M.pages, M.pages]);
-      bk.position.set(0.48 + (i % 2) * 0.02, 0.8 + i * 0.031, -0.12 + (i % 3) * 0.01); bk.rotation.y = (hash(b.id) % 30 - 15) * Math.PI / 180;
+      bk.position.set(0.72 + (i % 2) * 0.02, 0.8 + i * 0.031, -0.22 + (i % 3) * 0.01); bk.rotation.y = (hash(b.id) % 30 - 15) * Math.PI / 180;
       bk.userData.deskBook = b.id; desk.add(bk); pick.push(bk);
       const k = coverKeyOf(b);
       if (k) loadCoverTexture(k).then(t => { if (!t) return; coverM.map = t; coverM.color.set('#ffffff'); coverM.needsUpdate = true; requestRender(); });
     });
-    const open = new T.Group(); open.position.set(0, 0.787, 0.05);
+    const open = new T.Group(); open.position.set(0, 0.787, -0.2);
     for (const lf of [true, false]) {
       const geo = keep(new T.PlaneGeometry(0.15, 0.21, 12, 1)), pa = geo.attributes.position;
       for (let i = 0; i < pa.count; i++) { const t = (pa.getX(i) + 0.075) / 0.15, u = lf ? 1 - t : t; pa.setZ(i, Math.sin(u * Math.PI) * 0.012 + (1 - u) * 0.004); }
@@ -696,19 +696,86 @@ export async function renderHall(view) {
     }
     box(0.31, 0.006, 0.22, keep(new T.MeshStandardMaterial({ color: '#5b1f24' })), 0, -0.004, 0, open);
     desk.add(open);
-    const cup = new T.Group(); cup.position.set(-0.25, 0.79, 0.2);
+    const cup = new T.Group(); cup.position.set(-0.5, 0.79, -0.2);
     const cb = new T.Mesh(keep(new T.CylinderGeometry(0.04, 0.034, 0.085, 20, 1, true)), keep(new T.MeshStandardMaterial({ color: '#f2ede4', side: T.DoubleSide }))); cb.position.y = 0.0425; cup.add(cb);
     const tea = new T.Mesh(keep(new T.CircleGeometry(0.038, 20)), keep(new T.MeshStandardMaterial({ color: '#6b3410' }))); tea.rotation.x = -Math.PI / 2; tea.position.y = 0.075; cup.add(tea);
     const hd = new T.Mesh(keep(new T.TorusGeometry(0.022, 0.006, 6, 16)), M.white); hd.position.set(0.045, 0.045, 0); cup.add(hd);
     cyl(0.07, 0.06, 0.008, M.white, 0, 0.002, 0, cup, 24);
     desk.add(cup);
     g.add(desk);
-    // masa sandalyesi (masanın kitaplık tarafında)
-    const chair = new T.Group(); chair.position.set(0, 0, -3.2); chair.userData.spot = 'desk';
-    const leather = keep(new T.MeshStandardMaterial({ color: '#a8693f', roughness: 0.42 }));
-    box(0.55, 0.08, 0.52, leather, 0, 0.47, 0, chair); box(0.55, 0.55, 0.07, leather, 0, 0.8, -0.24, chair);
-    for (const [lx, lz] of [[-0.24, -0.22], [0.24, -0.22], [-0.24, 0.22], [0.24, 0.22]]) box(0.04, 0.45, 0.04, M.dark, lx, 0.22, lz, chair);
-    g.add(chair);
+    // ---- beyaz PC: üç ekran, kablosuz klavye ve fare, kasa ----
+    {
+      const wM = keep(new T.MeshStandardMaterial({ color: '#f5f4f1', roughness: 0.35 }));
+      const scrTex = kind => {
+        const c = document.createElement('canvas'); c.width = 512; c.height = 288; const x = c.getContext('2d');
+        let sd = kind.length * 7 + 3; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+        if (kind === 'code') {
+          x.fillStyle = '#1e1f29'; x.fillRect(0, 0, 512, 288); x.fillStyle = '#2a2c3a'; x.fillRect(0, 0, 90, 288);
+          const cols = ['#ff79c6', '#8be9fd', '#50fa7b', '#f1fa8c', '#bd93f9', '#f8f8f2'];
+          for (let i = 0; i < 22; i++) { let px = 104 + (i % 5 ? 18 : 0) + Math.floor(rnd() * 3) * 18; const y = 12 + i * 12; for (let k = 0; k < 1 + rnd() * 5; k++) { const w = 14 + rnd() * 60; x.fillStyle = cols[Math.floor(rnd() * 6)]; x.fillRect(px, y, w, 6); px += w + 8; } }
+          for (let i = 0; i < 14; i++) { x.fillStyle = '#6272a4'; x.fillRect(12, 14 + i * 18, 40 + rnd() * 30, 6); }
+        } else if (kind === 'game') {
+          const g = x.createLinearGradient(0, 0, 0, 288); g.addColorStop(0, '#ff9a5a'); g.addColorStop(0.55, '#ffd29a'); g.addColorStop(1, '#3a5a7a'); x.fillStyle = g; x.fillRect(0, 0, 512, 288);
+          x.fillStyle = '#fff1c9'; x.beginPath(); x.arc(330, 150, 34, 0, 7); x.fill();
+          x.fillStyle = '#5a4a6e'; x.beginPath(); x.moveTo(0, 200); x.lineTo(120, 110); x.lineTo(230, 180); x.lineTo(360, 90); x.lineTo(512, 190); x.lineTo(512, 288); x.lineTo(0, 288); x.fill();
+          x.fillStyle = '#2c3348'; x.beginPath(); x.moveTo(0, 250); x.lineTo(180, 205); x.lineTo(512, 245); x.lineTo(512, 288); x.lineTo(0, 288); x.fill();
+          x.fillStyle = 'rgba(255,255,255,.85)'; x.fillRect(16, 16, 120, 10); x.fillStyle = '#e94b5a'; x.fillRect(16, 16, 84, 10);
+        } else {
+          x.fillStyle = '#f3f5f8'; x.fillRect(0, 0, 512, 288); x.fillStyle = '#ffffff'; x.fillRect(16, 16, 230, 256); x.fillRect(262, 16, 234, 120); x.fillRect(262, 150, 234, 122);
+          x.strokeStyle = '#5b8def'; x.lineWidth = 4; x.beginPath(); for (let i = 0; i <= 10; i++) x.lineTo(275 + i * 21, 115 - rnd() * 70); x.stroke();
+          for (let i = 0; i < 8; i++) { x.fillStyle = ['#7bc47f', '#5b8def', '#f2a65a'][i % 3]; x.fillRect(278 + i * 26, 255 - (20 + rnd() * 80), 16, 20 + rnd() * 80); }
+          for (let i = 0; i < 9; i++) { x.fillStyle = i % 2 ? '#dde6f5' : '#e9f3e6'; x.fillRect(i % 2 ? 60 : 28, 28 + i * 27, 150, 20); }
+        }
+        return keep(canvasTex(c));
+      };
+      const monitor = (mx, mz, ry, kind) => {
+        const m = new T.Group(); m.position.set(mx, 0.785, mz); m.rotation.y = ry;
+        box(0.24, 0.012, 0.17, wM, 0, 0.006, -0.03, m);
+        box(0.05, 0.26, 0.025, wM, 0, 0.14, -0.06, m);
+        box(0.64, 0.38, 0.03, wM, 0, 0.43, 0, m);
+        const sc = new T.Mesh(keep(new T.PlaneGeometry(0.61, 0.343)), keep(new T.MeshBasicMaterial({ map: scrTex(kind), color: '#e6e6e6' })));
+        sc.position.set(0, 0.437, 0.0155); m.add(sc);
+        desk.add(m);
+      };
+      monitor(0, 0.28, Math.PI, 'game');
+      monitor(-0.59, 0.13, Math.PI - 0.5, 'code');
+      monitor(0.59, 0.13, Math.PI + 0.5, 'dash');
+      // kablosuz klavye
+      const kc = document.createElement('canvas'); kc.width = 256; kc.height = 80;
+      { const x = kc.getContext('2d'); x.fillStyle = '#f5f4f1'; x.fillRect(0, 0, 256, 80); x.fillStyle = '#e3e1dc';
+        for (let rr = 0; rr < 5; rr++) for (let k = 0; k < 15; k++) x.fillRect(5 + k * 16.6, 5 + rr * 14.6, 14, 12.5);
+        x.fillStyle = '#f5f4f1'; x.fillRect(60, 63, 130, 14); x.fillStyle = '#e3e1dc'; x.fillRect(62, 64, 126, 12); }
+      const kbM = keep(new T.MeshStandardMaterial({ map: keep(canvasTex(kc)), roughness: 0.4 }));
+      const kb = box(0.44, 0.016, 0.14, [wM, wM, kbM, wM, wM, wM], 0, 0.793, 0.04, desk); kb.rotation.x = -0.05;
+      box(0.34, 0.003, 0.26, keep(new T.MeshStandardMaterial({ color: '#d9d6d0', roughness: 0.9 })), 0.38, 0.787, 0.04, desk);
+      const mouse = new T.Mesh(keep(new T.SphereGeometry(0.032, 16, 10)), wM); mouse.scale.set(0.95, 0.5, 1.6); mouse.position.set(0.38, 0.795, 0.05); desk.add(mouse);
+      // kasa (masanın sağında, yerde): beyaz, cam yan panel, ışıklı şerit
+      const pcT = new T.Group(); pcT.position.set(1.32, 0, 0.05); desk.add(pcT);
+      box(0.24, 0.5, 0.48, wM, 0, 0.27, 0, pcT);
+      box(0.005, 0.4, 0.38, keep(new T.MeshStandardMaterial({ color: '#2a3140', roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.7 })), -0.121, 0.29, 0, pcT);
+      box(0.004, 0.012, 0.36, keep(new T.MeshBasicMaterial({ color: '#9fd8ff' })), -0.123, 0.47, 0, pcT);
+      for (const fy of [0.2, 0.36]) { const f = new T.Mesh(keep(new T.TorusGeometry(0.055, 0.008, 6, 24)), keep(new T.MeshBasicMaterial({ color: '#c9b4ff' }))); f.position.set(-0.1, fy, -0.12); f.rotation.y = Math.PI / 2; pcT.add(f); }
+      for (const [fx, fz] of [[-0.1, -0.2], [0.1, -0.2], [-0.1, 0.2], [0.1, 0.2]]) box(0.04, 0.02, 0.04, M.black, fx, 0.01, fz, pcT);
+    }
+    // ---- kabarık oyuncu koltuğu ----
+    {
+      const gch = new T.Group(); gch.position.set(0, 0, -3.2); gch.userData.spot = 'desk';
+      const cw = keep(new T.MeshStandardMaterial({ color: '#f4f1ec', roughness: 0.5 })), ca = keep(new T.MeshStandardMaterial({ color: '#2b2d33', roughness: 0.55 }));
+      const pm = (w, h, d, puff, mat, x, y, z, rx = 0, ry = 0) => { const m = new T.Mesh(pillowGeo(w, h, d, puff), mat); m.position.set(x, y, z); m.rotation.set(rx, ry, 0); gch.add(m); return m; };
+      for (let i = 0; i < 5; i++) {
+        const a2 = i * Math.PI * 2 / 5, lg = box(0.34, 0.04, 0.05, ca, Math.cos(a2) * 0.16, 0.07, Math.sin(a2) * 0.16, gch); lg.rotation.y = -a2;
+        const cs = new T.Mesh(keep(new T.SphereGeometry(0.03, 10, 8)), ca); cs.position.set(Math.cos(a2) * 0.32, 0.03, Math.sin(a2) * 0.32); gch.add(cs);
+      }
+      cyl(0.03, 0.03, 0.32, M.metal, 0, 0.25, 0, gch, 12);
+      pm(0.62, 0.16, 0.58, 0.6, cw, 0, 0.5, 0.02);
+      for (const sx of [-1, 1]) pm(0.13, 0.13, 0.54, 0.6, cw, sx * 0.27, 0.57, 0.02);
+      pm(0.62, 0.95, 0.17, 0.6, cw, 0, 1.0, -0.29, -0.12);
+      for (const sx of [-1, 1]) pm(0.13, 0.75, 0.15, 0.6, cw, sx * 0.28, 0.95, -0.24, -0.12, -sx * 0.3);
+      pm(0.34, 0.15, 0.1, 0.7, ca, 0, 1.33, -0.25, -0.12);
+      pm(0.38, 0.17, 0.09, 0.7, ca, 0, 0.73, -0.2);
+      for (const sx of [-1, 1]) { box(0.04, 0.2, 0.04, ca, sx * 0.35, 0.63, 0, gch); pm(0.09, 0.05, 0.3, 0.5, ca, sx * 0.35, 0.75, 0.02); }
+      g.add(gch);
+    }
 
     // ---- oturma köşesi ----
     const sofa = new T.Group(); sofa.userData.spot = 'sofa';
@@ -718,9 +785,92 @@ export async function renderHall(view) {
     box(1.15, 0.42, 0.9, M.fabric, sx0 + 1.47, 0.21, 1.75, sofa);          // L'nin kolu (şezlong)
     box(0.9, 0.62, 0.2, M.fabric, sx0 + 0.47, 0.31, 4.25, sofa);           // kol dayama
     for (let i = 0; i < 3; i++) box(0.62, 0.14, 0.88, M.fabric, sx0 + 0.55, 0.49, 1.75 + i * 0.92, sofa);
-    box(0.14, 0.34, 0.36, M.pillow1, sx0 + 0.32, 0.7, 3.6, sofa).rotation.z = 0.2;
+    box(0.14, 0.34, 0.36, M.pillow1, sx0 + 0.32, 0.7, 3.25, sofa).rotation.z = 0.2;
     box(0.14, 0.34, 0.36, M.pillow2, sx0 + 0.32, 0.7, 2.0, sofa).rotation.z = 0.25;
     g.add(sofa);
+    // ---- koltukta kahvesini içip TV izleyen, dergi karıştıran adam (≈185 cm, kumral, dövmeli, eşofmanlı) ----
+    {
+      const man = new T.Group(); man.position.set(sx0 + 0.49, 0, 3.9); man.rotation.y = Math.PI / 2; man.userData.spot = 'sofa';
+      const skin = keep(new T.MeshStandardMaterial({ color: '#c98f6a', roughness: 0.6 }));
+      const tc = document.createElement('canvas'); tc.width = 256; tc.height = 256;
+      { const x = tc.getContext('2d'); x.fillStyle = '#c98f6a'; x.fillRect(0, 0, 256, 256);
+        x.strokeStyle = 'rgba(38,46,62,.85)'; x.fillStyle = 'rgba(38,46,62,.8)'; x.lineWidth = 3;
+        let sd = 9; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+        for (let i = 0; i < 7; i++) { const cx = rnd() * 256, cy = rnd() * 256, rr = 10 + rnd() * 18; x.beginPath(); for (let k = 0; k < 5; k++) x.arc(cx, cy, rr * (1 - k * 0.18), k, k + 4.2); x.stroke(); }
+        for (let i = 0; i < 10; i++) { x.beginPath(); const y0 = rnd() * 256; x.moveTo(0, y0); for (let k = 0; k <= 8; k++) x.lineTo(k * 32, y0 + Math.sin(k * 1.3 + i) * 12); x.stroke(); }
+        for (let i = 0; i < 12; i++) { x.beginPath(); x.arc(rnd() * 256, rnd() * 256, 2 + rnd() * 3, 0, 7); x.fill(); } }
+      const tattoo = keep(new T.MeshStandardMaterial({ map: keep(canvasTex(tc)), roughness: 0.6 }));
+      const suit = keep(new T.MeshStandardMaterial({ color: '#3a3f48', roughness: 0.85, normalMap: weaveN, normalScale: new T.Vector2(0.3, 0.3) }));
+      const stripe = keep(new T.MeshStandardMaterial({ color: '#f2f2f2', roughness: 0.6 }));
+      const hairM = keep(new T.MeshStandardMaterial({ color: '#7a5634', roughness: 0.8 }));
+      const beardM = keep(new T.MeshStandardMaterial({ color: '#5e4128', roughness: 0.9 }));
+      const shoeM = keep(new T.MeshStandardMaterial({ color: '#f7f7f5', roughness: 0.5 }));
+      const V3 = (x, y, z) => new T.Vector3(x, y, z), up = V3(0, 1, 0);
+      const limb = (a, b, rad, mat, par = man) => {
+        const d = b.clone().sub(a), len = d.length();
+        const m = new T.Mesh(keep(new T.CapsuleGeometry(rad, Math.max(0.001, len), 4, 12)), mat);
+        m.position.copy(a).add(b).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(up, d.normalize()); par.add(m); return m;
+      };
+      const ball = (rad, mat, x, y, z, sx = 1, sy = 1, sz = 1, par = man) => { const m = new T.Mesh(keep(new T.SphereGeometry(rad, 18, 12)), mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); par.add(m); return m; };
+      // bacaklar (eşofman altı, yan şerit) ve beyaz spor ayakkabı
+      for (const sx of [-1, 1]) {
+        const hip = V3(sx * 0.1, 0.65, -0.1), knee = V3(sx * 0.12, 0.63, 0.36), ank = V3(sx * 0.14, 0.11, 0.45);
+        limb(hip, knee, 0.085, suit); limb(knee, ank, 0.065, suit);
+        const o = V3(sx * 0.082, 0, 0); limb(hip.clone().add(o), knee.clone().add(o), 0.012, stripe); limb(knee.clone().add(V3(sx * 0.062, 0, 0)), ank.clone().add(V3(sx * 0.062, 0, 0)), 0.011, stripe);
+        const sh = new T.Mesh(pillowGeo(0.11, 0.08, 0.27, 0.4), shoeM); sh.position.set(sx * 0.145, 0.045, 0.52); man.add(sh);
+        box(0.115, 0.02, 0.28, M.black, sx * 0.145, 0.01, 0.52, man);
+      }
+      // gövde (eşofman üstü, fermuar)
+      ball(1, suit, 0, 0.67, -0.12, 0.19, 0.11, 0.15);
+      const tor = limb(V3(0, 0.74, -0.13), V3(0, 1.12, -0.19), 0.15, suit); tor.scale.set(1.3, 1, 0.8);
+      limb(V3(-0.2, 1.16, -0.18), V3(0.2, 1.16, -0.18), 0.075, suit);
+      box(0.012, 0.42, 0.006, stripe, 0, 0.94, -0.065, man).rotation.x = -0.16;
+      // kollar: üst kol eşofman (kollar sıvalı), ön kol dövmeli
+      const arm = (sx, el, hand) => {
+        const shd = V3(sx * 0.22, 1.15, -0.18);
+        limb(shd, el, 0.062, suit); limb(shd.clone().add(V3(sx * 0.058, 0, 0)), el.clone().add(V3(sx * 0.058, 0, 0)), 0.011, stripe);
+        ball(0.068, suit, el.x, el.y, el.z);
+        limb(el, hand, 0.044, tattoo);
+        ball(0.045, skin, hand.x, hand.y, hand.z, 0.8, 1.1, 0.6);
+      };
+      arm(-1, V3(-0.29, 0.9, -0.08), V3(-0.17, 1.08, 0.08));   // sağ el: kahve
+      arm(1, V3(0.29, 0.88, -0.02), V3(0.2, 0.8, 0.2));         // sol el: dergi
+      // kahve fincanı
+      const mug = new T.Group(); mug.position.set(-0.15, 1.12, 0.12); man.add(mug);
+      cyl(0.04, 0.036, 0.095, M.white, 0, 0, 0, mug, 18);
+      const cof = new T.Mesh(keep(new T.CircleGeometry(0.037, 18)), keep(new T.MeshStandardMaterial({ color: '#4a2a12', roughness: 0.2 }))); cof.rotation.x = -Math.PI / 2; cof.position.y = 0.046; mug.add(cof);
+      const mh = new T.Mesh(keep(new T.TorusGeometry(0.022, 0.006, 6, 14)), M.white); mh.position.set(-0.045, 0, 0); mug.add(mh);
+      // boyun (dövmeli) ve baş: TV'ye dönük
+      limb(V3(0, 1.22, -0.19), V3(0, 1.33, -0.16), 0.05, tattoo);
+      const head = new T.Group(); head.position.set(0, 1.33, -0.16); head.rotation.set(-0.04, 0.22, 0); man.add(head);
+      ball(0.1, skin, 0, 0.11, 0.02, 0.92, 1.15, 1.0, head);
+      for (const sx of [-1, 1]) {
+        ball(0.022, skin, sx * 0.092, 0.11, 0.01, 0.5, 1, 0.8, head);
+        ball(0.011, M.black, sx * 0.034, 0.13, 0.105, 1, 1, 0.5, head);
+        box(0.035, 0.008, 0.01, beardM, sx * 0.035, 0.152, 0.104, head).rotation.z = sx * 0.12;
+      }
+      ball(0.016, skin, 0, 0.105, 0.115, 0.9, 1.3, 1, head);
+      const hair = new T.Mesh(keep(new T.SphereGeometry(0.106, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.52)), hairM);
+      hair.position.set(0, 0.14, 0.005); hair.scale.set(0.97, 1.05, 1.06); hair.rotation.x = -0.35; head.add(hair);
+      ball(0.06, hairM, 0, 0.2, 0.06, 1.2, 0.55, 0.9, head);
+      const beard = new T.Mesh(keep(new T.SphereGeometry(0.103, 20, 10, Math.PI / 2 - 1.25, 2.5, Math.PI * 0.55, Math.PI * 0.3)), beardM);
+      beard.position.set(0, 0.11, 0.02); beard.scale.set(0.93, 1.15, 1.02); head.add(beard);
+      // açık dergi (kucakta), bir sayfası çevriliyor
+      const mc = (seed, photo) => {
+        const c = document.createElement('canvas'); c.width = 210; c.height = 280; const x = c.getContext('2d');
+        x.fillStyle = '#fbfaf7'; x.fillRect(0, 0, 210, 280);
+        if (photo) { const g2 = x.createLinearGradient(0, 0, 210, 150); g2.addColorStop(0, seed ? '#d98b5f' : '#5d8fb8'); g2.addColorStop(1, seed ? '#5a3d6e' : '#9fd0b0'); x.fillStyle = g2; x.fillRect(12, 12, 186, 140); }
+        x.fillStyle = '#222'; x.fillRect(12, photo ? 162 : 14, 140, 9);
+        x.fillStyle = '#9a9a9a'; for (let i = 0; i < (photo ? 9 : 24); i++) x.fillRect(12 + (i % 2) * 96, (photo ? 180 : 32) + Math.floor(i / 2) * 10 * (photo ? 1 : 1), 88, 4);
+        return keep(new T.MeshStandardMaterial({ map: keep(canvasTex(c)), roughness: 0.8, side: T.DoubleSide }));
+      };
+      const mag = new T.Group(); mag.position.set(0.02, 0.8, 0.2); mag.rotation.order = 'YXZ'; mag.rotation.y = Math.PI; mag.rotation.x = -0.75; man.add(mag);
+      const pgGeo = keep(new T.PlaneGeometry(0.21, 0.28)); pgGeo.translate(0.105, 0, 0);
+      const pL = new T.Mesh(pgGeo, mc(0, true)); pL.rotation.y = Math.PI + 0.22; mag.add(pL);
+      const pR = new T.Mesh(pgGeo, mc(1, false)); pR.rotation.y = -0.22; mag.add(pR);
+      const pF = new T.Mesh(pgGeo, mc(1, true)); pF.rotation.y = -1.25; pF.rotation.z = 0.06; mag.add(pF);
+      g.add(man);
+    }
     // ---- süs paravanı: kitaplık kolunun bittiği yerden L koltuğun ucuna kadar; çıtalı, rafçıklı, sarmaşıklı ----
     {
       const pv = new T.Group();
@@ -796,12 +946,21 @@ export async function renderHall(view) {
     g.add(table);
     // TV ve alt dolap (sağ uzun duvar)
     const tv = new T.Group(); tv.position.set(W / 2, 0, 2.75);
-    box(0.42, 0.5, 1.9, M.white, -0.21, 0.25, 0, tv);
-    box(0.04, 0.74, 1.3, M.black, -0.05, 1.38, 0, tv);
-    const scr = new T.Mesh(keep(new T.PlaneGeometry(1.24, 0.68)), keep(new T.MeshPhongMaterial({ color: '#10141a', shininess: 120, specular: '#666', emissive: '#05070a' })));
-    scr.position.set(-0.072, 1.38, 0); scr.rotation.y = -Math.PI / 2; tv.add(scr);
-    cyl(0.06, 0.05, 0.12, M.pot, -0.2, 0.56, 0.75, tv, 12);
-    const tvPlant = new T.Mesh(keep(new T.IcosahedronGeometry(0.11, 1)), M.green); tvPlant.position.set(-0.2, 0.72, 0.75); tv.add(tvPlant);
+    box(0.42, 0.5, 2.4, M.white, -0.21, 0.25, 0, tv);
+    box(0.04, 1.18, 2.06, M.black, -0.05, 1.42, 0, tv);
+    const tvc = document.createElement('canvas'); tvc.width = 640; tvc.height = 360;
+    { const x = tvc.getContext('2d');
+      const g1 = x.createLinearGradient(0, 0, 0, 360); g1.addColorStop(0, '#6fa8d8'); g1.addColorStop(0.5, '#cfe4ef'); g1.addColorStop(1, '#2f5d4a'); x.fillStyle = g1; x.fillRect(0, 0, 640, 360);
+      x.fillStyle = '#8aa0b8'; x.beginPath(); x.moveTo(0, 190); x.lineTo(130, 90); x.lineTo(240, 170); x.lineTo(380, 70); x.lineTo(520, 160); x.lineTo(640, 110); x.lineTo(640, 360); x.lineTo(0, 360); x.fill();
+      x.fillStyle = '#f4f7fa'; for (const [px, py] of [[130, 90], [380, 70]]) { x.beginPath(); x.moveTo(px, py); x.lineTo(px - 32, py + 26); x.lineTo(px + 34, py + 28); x.fill(); }
+      x.fillStyle = '#3f6e52'; x.beginPath(); x.moveTo(0, 250); x.lineTo(200, 210); x.lineTo(420, 240); x.lineTo(640, 205); x.lineTo(640, 360); x.lineTo(0, 360); x.fill();
+      x.fillStyle = '#7fb3cf'; x.fillRect(0, 285, 640, 30); x.fillStyle = '#2c4f3c'; x.fillRect(0, 315, 640, 45);
+      x.fillStyle = '#5a3c26'; x.beginPath(); x.ellipse(300, 272, 26, 12, 0, 0, 7); x.fill(); x.fillRect(318, 248, 8, 22); x.beginPath(); x.arc(328, 246, 8, 0, 7); x.fill();
+      x.fillStyle = 'rgba(255,255,255,.8)'; x.font = 'bold 16px sans-serif'; x.fillText('BELGESEL', 20, 30); }
+    const scr = new T.Mesh(keep(new T.PlaneGeometry(2.0, 1.125)), keep(new T.MeshBasicMaterial({ map: keep(canvasTex(tvc)), color: '#dcdcdc' })));
+    scr.position.set(-0.072, 1.42, 0); scr.rotation.y = -Math.PI / 2; tv.add(scr);
+    cyl(0.06, 0.05, 0.12, M.pot, -0.2, 0.56, 1.0, tv, 12);
+    const tvPlant = new T.Mesh(keep(new T.IcosahedronGeometry(0.11, 1)), M.green); tvPlant.position.set(-0.2, 0.72, 1.0); tv.add(tvPlant);
     g.add(tv);
     // berjer (pencere yanında, sağda)
     const arm = new T.Group(); arm.position.set(1.6, 0, 4.2); arm.rotation.y = -2.55; arm.userData.spot = 'sofa';
