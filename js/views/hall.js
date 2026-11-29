@@ -240,7 +240,8 @@ export async function renderHall(view) {
     <div class="hall-hint" id="hall-hint">👆 Kaydırarak etrafına bak · rafa dokunup yaklaş · kitaba dokun</div>
     <div class="hall-bar">
       <button class="hall-btn ghost hall-nav" id="hall-prev" hidden aria-label="Önceki bölme">‹</button>
-      <button class="hall-btn ghost" data-view="lib">📚 Kitaplık</button><button class="hall-btn ghost" data-view="desk">🪑 Masa</button><button class="hall-btn ghost" data-view="sofa">🛋 Koltuk</button>
+      <button class="hall-btn" id="hall-climb" hidden>🪜 Çık</button>
+      <button class="hall-btn ghost" data-view="lib">📚<span> Kitaplık</span></button><button class="hall-btn ghost" data-view="desk">🪑<span> Masa</span></button><button class="hall-btn ghost" data-view="sofa">🛋<span> Koltuk</span></button>
       <button class="hall-btn ghost hall-nav" id="hall-next" hidden aria-label="Sonraki bölme">›</button>
     </div>
     <a class="hall-flat" href="#/shelf" aria-label="Düz raflar">▤</a>
@@ -711,26 +712,64 @@ export async function renderHall(view) {
   }
   const angDiff = (a, b) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d; };
   function goTo(to, yaw1, p1, ms = 900, done) { anim = { from: pos.clone(), to, yaw0: yaw, yaw1: angDiff(yaw, yaw1), p0: pitch, p1, t0: performance.now(), ms, done }; requestRender(); }
-  const setNav = on => $$('.hall-nav', view).forEach(x => { x.hidden = !on; });
+  const setNav = on => { $('.hall-bar', view).classList.toggle('compact', on); $$('.hall-nav', view).forEach(x => { x.hidden = !on; }); $('#hall-climb', view).hidden = !on; if (!on) { const cb = $('#hall-climb', view); cb.textContent = '🪜 Çık'; } };
   let curView = 'lib';
   function goView(k) {
     const vv = V[k]; if (!vv) return;
     curView = k;
-    goTo(new T.Vector3(...vv.p), vv.yaw, vv.pitch, 1100); atBay = -1; setNav(false);
+    goTo(new T.Vector3(...vv.p), vv.yaw, vv.pitch, 1100); atBay = -1; onLadder = false; setNav(false);
     $$('[data-view]', view).forEach(b => b.classList.toggle('on', b.dataset.view === k));
     sound('step');
   }
+  // Merdiven: bölmenin yanındaki merdivene çık, üst raflara bak; ‹ › ile merdiven kayar
+  let onLadder = false;
+  const climbBtn = $('#hall-climb', view);
+  const syncClimb = () => { climbBtn.hidden = atBay < 0; climbBtn.textContent = onLadder ? '⬇ İn' : '🪜 Çık'; };
+  function climbPose(i) {
+    const b = bays[i];
+    const local = new T.Vector3(BAYW / 2, 2.38, CD / 2 + 0.78);
+    const p = local.applyMatrix4(b.group.matrixWorld);
+    const nrm = new T.Vector3(0, 0, 1).applyQuaternion(b.group.quaternion);
+    return { p, yaw: Math.atan2(-nrm.x, nrm.z) + 0.18, pitch: 0.06 };
+  }
+  function moveLadder(i, delay = 0) {
+    const lp = ladderPose(i);
+    if (lp) ladderAnim = { p0: ladder.position.clone(), p1: lp.p, q0: ladder.quaternion.clone(), q1: lp.q, t0: performance.now() + delay, ms: 1100 };
+  }
+  function climb(i) {
+    const cp = climbPose(i);
+    // önce merdivenin dibine, sonra yukarı
+    const base = cp.p.clone(); base.y = 1.6;
+    goTo(base, cp.yaw, 0.1, 450, () => goTo(cp.p, cp.yaw, cp.pitch, 900));
+    onLadder = true; syncClimb(); sound('step');
+  }
+  function descend() {
+    const i = atBay; onLadder = false; syncClimb();
+    const b = bays[i]; if (!b) return;
+    const cp = climbPose(i), low = cp.p.clone(); low.y = 1.62;
+    goTo(low, cp.yaw, 0.12, 800, () => walkToBay(i));
+    sound('step');
+  }
+  climbBtn.addEventListener('click', () => { if (atBay < 0) return; onLadder ? descend() : climb(atBay); });
+  function rideTo(i) {
+    // merdivenle birlikte yan bölmeye kay
+    atBay = i; moveLadder(i);
+    const cp = climbPose(i);
+    goTo(cp.p, cp.yaw, pitch, 1100);
+    sound('step');
+  }
+
   function walkToBay(i) {
     const b = bays[i]; if (!b) return;
     const nrm = new T.Vector3(0, 0, 1).applyQuaternion(b.group.quaternion);
     const to = b.group.position.clone().addScaledVector(nrm, 1.85); to.y = 1.62;
     goTo(to, Math.atan2(-nrm.x, nrm.z), 0.16, 1000);
-    atBay = i; curView = null; setNav(true); $$('[data-view]', view).forEach(x => x.classList.remove('on'));
+    atBay = i; curView = null; onLadder = false; setNav(true); $$('[data-view]', view).forEach(x => x.classList.remove('on'));
     const lp = ladderPose(i);
     if (lp) ladderAnim = { p0: ladder.position.clone(), p1: lp.p, q0: ladder.quaternion.clone(), q1: lp.q, t0: performance.now() + 150, ms: 1100 };
     sound('step');
   }
-  const stepBay = d => { if (atBay < 0) return; walkToBay((atBay + d + bays.length) % bays.length); };
+  const stepBay = d => { if (atBay < 0) return; const i = (atBay + d + bays.length) % bays.length; if (onLadder) rideTo(i); else walkToBay(i); };
   $('#hall-prev', view).addEventListener('click', () => stepBay(-1));
   $('#hall-next', view).addEventListener('click', () => stepBay(1));
   $$('[data-view]', view).forEach(b => b.addEventListener('click', () => goView(b.dataset.view)));
@@ -862,7 +901,7 @@ export async function renderHall(view) {
   $$('[data-mode]', view).forEach(b => b.addEventListener('click', () => {
     mode = b.dataset.mode; try { localStorage.setItem(LS_MODE, mode); } catch { /* yok */ }
     $$('[data-mode]', view).forEach(x => x.classList.toggle('on', x === b));
-    colorAbort = true; atBay = -1; setNav(false);
+    colorAbort = true; atBay = -1; onLadder = false; setNav(false);
     build();
   }));
 
@@ -876,7 +915,7 @@ export async function renderHall(view) {
   if (saved && Date.now() - (saved.at || 0) < 6 * 3600e3) {
     pos.set(...saved.p); yaw = saved.yaw; pitch = saved.pitch; curView = saved.view ?? null;
     if (saved.atBay >= 0 && bays[saved.atBay]) {
-      atBay = saved.atBay; setNav(true);
+      atBay = saved.atBay; setNav(true); onLadder = !!saved.onLadder; syncClimb();
       const lp = ladderPose(atBay); if (lp) { ladder.position.copy(lp.p); ladder.quaternion.copy(lp.q); }
     }
     $('#hall-hint', view)?.classList.add('gone');
@@ -886,7 +925,7 @@ export async function renderHall(view) {
 
   return () => {
     try {
-      const st = { p: [pos.x, pos.y, pos.z], yaw, pitch, atBay, view: curView, at: Date.now() };
+      const st = { p: [pos.x, pos.y, pos.z], yaw, pitch, atBay, onLadder, view: curView, at: Date.now() };
       window.__hallCam = st; sessionStorage.setItem('hall.cam', JSON.stringify(st));
     } catch { /* yok */ }
     document.querySelectorAll('.shelf-pop').forEach(x => x.remove());
