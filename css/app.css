@@ -792,3 +792,8 @@ body.shelf-mode #view { padding: 0; max-width: none; }
 .pc-r { font-size: 14px; line-height: 1.5; margin: 10px 0 12px; }
 .pop-card .btn { flex: 1; }
 @media (prefers-reduced-motion: reduce) { .bcase { transform: none !important; } .book3d, .pop-card { transition: none !important; animation: none !important; } }
+
+.divider { flex: 0 0 auto; width: 3px; height: 92px; margin: 0 3px 16px 2px; border-radius: 2px 2px 0 0; background: linear-gradient(90deg, #6e5a3a, #c9a960 50%, #6e5a3a); box-shadow: 1px 0 2px rgba(0,0,0,.5); }
+.spine .n { position: absolute; top: 3px; left: 0; right: 0; text-align: center; font: 700 8.5px/1 var(--serif, Georgia, serif); opacity: .9; }
+.spine.ser.band1::after { top: 15%; }
+.spine .fav { top: auto; bottom: 16px; }

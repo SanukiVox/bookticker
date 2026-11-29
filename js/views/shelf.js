@@ -38,10 +38,23 @@ async function dominantColor(url) {
 }
 const lum = hex => { const n = parseInt(hex.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; };
 
+// Seri: aynı yazarın aynı serisi tek renk (serinin ilk kitabının kapağından), aynı boy ve süs
+const seriesKey = b => (b.series ? `${b.author || ''}|${b.series}` : '');
+let leads = new Map();
+function buildLeads() {
+  leads = new Map();
+  for (const b of state.books) {
+    const sk = seriesKey(b); if (!sk) continue;
+    const cur = leads.get(sk), o = Number(b.seriesOrder) || 999;
+    if (!cur || o < (Number(cur.seriesOrder) || 999) || (!coverKeyOf(cur) && coverKeyOf(b))) leads.set(sk, b);
+  }
+}
+const colorKey = b => { const sk = seriesKey(b), L = sk && leads.get(sk); return (L && coverKeyOf(L)) || coverKeyOf(b); };
 function spineColor(b) {
-  const k = coverKeyOf(b);
+  const k = colorKey(b);
   if (k && colors[k]) return colors[k];
-  return `color-mix(in srgb, ${genreColor(b.genre)} 70%, ${colorFor(displayTitle(b))})`;
+  const sk = seriesKey(b);
+  return `color-mix(in srgb, ${genreColor(b.genre)} 55%, ${colorFor(sk || displayTitle(b))})`;
 }
 
 // ---------- Gruplama ----------
@@ -68,25 +81,28 @@ function groups(mode) {
 
 // ---------- Sırtlar ----------
 function spineHTML(b) {
-  const h = hash(b.id);
+  const h = hash(b.id), sk = seriesKey(b), hs = sk ? hash(sk) : h;
   const thick = 20 + (h % 15);                 // 20–34 px
-  const tall = 84 + ((h >> 5) % 13);           // rafın %84–96'sı
+  const tall = 84 + ((hs >> 5) % 13);          // rafın %84–96'sı (seride hepsi aynı boy)
   const col = spineColor(b);
   const light = col.startsWith('#') && lum(col) > 0.62;
   const st = b.status === 'Okunuyor' ? ' reading' : b.status === 'Okundu' ? ' done' : '';
-  const k = coverKeyOf(b);
-  const band = (h >> 9) % 3;
-  return `<button class="spine${st}${light ? ' light' : ''} band${band}" data-id="${esc(b.id)}"${k && !colors[k] ? ` data-ck="${esc(k)}"` : ''} style="--w:${thick}px;--h:${tall};--c:${col}" aria-label="${esc(displayTitle(b))}">
-    <span class="t">${esc(displayTitle(b))}</span><span class="a">${esc(lastName(b.author))}</span>${b.favorite ? '<i class="fav">♥</i>' : ''}</button>`;
+  const k = colorKey(b);
+  const band = sk ? 1 + (hs >> 9) % 2 : (h >> 9) % 3;  // seride hep aynı altın şerit
+  const ord = sk && b.seriesOrder != null && b.seriesOrder !== '' ? `<span class="n">${esc(String(b.seriesOrder).replace('.', ','))}</span>` : '';
+  return `<button class="spine${st}${light ? ' light' : ''}${sk ? ' ser' : ''} band${band}" data-id="${esc(b.id)}"${k && !colors[k] ? ` data-ck="${esc(k)}"` : ''} style="--w:${thick}px;--h:${tall};--c:${col}" aria-label="${esc(displayTitle(b))}${sk ? `, ${esc(b.series)} ${esc(b.seriesOrder ?? '')}` : ''}">
+    ${ord}<span class="t">${esc(displayTitle(b))}</span><span class="a">${esc(lastName(b.author))}</span>${b.favorite ? '<i class="fav">♥</i>' : ''}</button>`;
 }
 
 function caseHTML(g, idx) {
-  // Yazar değiştikçe kitap desteği
-  let html = '', prevAuthor = null, run = 0;
+  // Yazar değişince kalın kitap desteği; aynı yazarın serileri arasında ince ayraç
+  let html = '', prevAuthor = null, prevSer = null, run = 0;
   for (const b of g.books) {
+    const sk = seriesKey(b);
     if (prevAuthor !== null && b.author !== prevAuthor) { if (run >= 2) html += '<span class="bookend" aria-hidden="true"></span>'; run = 0; }
+    else if (prevAuthor !== null && sk !== prevSer) html += '<span class="divider" aria-hidden="true"></span>';
     html += spineHTML(b);
-    prevAuthor = b.author; run++;
+    prevAuthor = b.author; prevSer = sk; run++;
   }
   return `<section class="bcase" data-i="${idx}">
     <div class="plaque"><b>${esc(g.title)}</b><span>${g.books.length} kitap${g.sub ? ` · ${esc(g.sub)}` : ''}</span></div>
@@ -114,6 +130,7 @@ export async function renderShelf(view) {
   if (!MODES[mode]) mode = 'genre';
   document.body.classList.add('shelf-mode');
   const draw = () => {
+    buildLeads();
     const gs = groups(mode);
     view.innerHTML = `<div class="shelf-room">
       <div class="shelf-top">
