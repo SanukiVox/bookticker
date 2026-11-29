@@ -857,3 +857,18 @@ body.shelf-mode #view { padding: 0; max-width: none; }
 .reader.room.pdf .r-stage::after { display: none; }
 .reader.room .pdf-paged .pdf-sheet canvas, .reader.room .pdf-page canvas { box-shadow: 1px 1px 0 #ece2cf, 2px 2px 0 #ddd0b6, 3px 3px 0 #efe6d4, 4px 5px 0 #cdbd9e, 0 22px 46px rgba(0,0,0,.6); }
 .reader.room .pdf-page { background: transparent; }
+
+/* EPUB sayfa çevirme: kopya yaprak sırttan döner */
+.flip-wrap { position: absolute; z-index: 3; pointer-events: none; perspective: 2200px; overflow: visible; }
+.flip-face { position: absolute; top: 0; height: 100%; overflow: hidden; background: var(--rbg); }
+.flip-leaf { position: absolute; top: 0; height: 100%; transform-style: preserve-3d; transform-origin: left center; --shade: 0; }
+.flip-leaf .flip-face { left: 0 !important; width: 100% !important; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.flip-leaf .flip-face::after { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: var(--shade);
+  background: linear-gradient(90deg, rgba(0,0,0,.35), rgba(0,0,0,.05) 40%, rgba(255,255,255,.12) 85%, rgba(0,0,0,.15)); }
+.flip-leaf .flip-face.back { transform: rotateY(180deg); }
+.flip-leaf .flip-face.back::after { background: linear-gradient(270deg, rgba(0,0,0,.35), rgba(0,0,0,.05) 40%, rgba(255,255,255,.1) 85%, rgba(0,0,0,.15)); }
+.flip-leaf .flip-face.paper { background: linear-gradient(90deg, color-mix(in srgb, var(--rbg) 92%, #000), var(--rbg) 20%); }
+.flip-leaf .flip-face.paper iframe { display: none; }
+.flip-shadow { position: absolute; top: 0; height: 100%; width: 60px; opacity: 0; pointer-events: none;
+  background: linear-gradient(90deg, rgba(0,0,0,.28), rgba(0,0,0,0)); }
+.flip-shadow.rev { transform: translateX(-60px); background: linear-gradient(270deg, rgba(0,0,0,.28), rgba(0,0,0,0)); }

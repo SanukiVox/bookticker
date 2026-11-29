@@ -314,6 +314,7 @@ export async function renderReader(view, [id], query) {
         <div class="f-block"><h3>Okuma yeri</h3><div class="chip-wrap"><button class="chip ${root.classList.contains('room') ? '' : 'on'}" data-rbg="plain">▢ Düz</button><button class="chip ${root.classList.contains('room') ? 'on' : ''}" data-rbg="room">🛋 Çalışma odası</button></div><p class="small muted" style="margin-top:6px">Oda: arka planda 3D çalışma odan, önde kitap sayfası. Görüntü, salonu en son açtığın andaki ışıkla gelir.</p></div>
         ${isEpub ? `<div class="f-block"><h3>Yazı boyutu</h3><div class="range-row"><button class="btn" data-fs="-10">A−</button><b id="fs-val" style="flex:1;text-align:center">%${s.fontSize}</b><button class="btn" data-fs="10">A+</button></div></div>
         <div class="f-block"><h3>Okuma düzeni</h3><div class="chip-wrap"><button class="chip ${s.flow !== 'scroll' ? 'on' : ''}" data-flow="paged">📖 Sayfa sayfa</button><button class="chip ${s.flow === 'scroll' ? 'on' : ''}" data-flow="scroll">📜 Kaydırarak oku</button></div><p class="small muted" style="margin-top:6px">Sayfa çevrilemiyorsa "Kaydırarak oku"yu seç: metin web sayfası gibi parmakla aşağı kaydırılır.</p></div>
+        ${s.flow !== 'scroll' ? `<div class="f-block"><h3>Sayfa çevirme</h3><div class="chip-wrap"><button class="chip ${(s.pageTurn || 'curl') === 'curl' ? 'on' : ''}" data-pturn="curl">📜 Yaprak döner</button><button class="chip ${s.pageTurn === 'slide' ? 'on' : ''}" data-pturn="slide">➡️ Anında</button></div></div>` : ''}
         <div class="f-block"><h3>Yazı tipi</h3><div class="chip-wrap">${Object.entries(FONTS).map(([k, [l]]) => `<button class="chip ${s.font === k ? 'on' : ''}" data-ff="${k}">${l}</button>`).join('')}</div></div>
         ${s.flow !== 'scroll' ? spreadBlock(s) : ''}
         ${typoBlocks(s)}`
@@ -570,7 +571,100 @@ async function openEpub(stage, blob, book, { onLocation, onTap, start, onStuck }
   // Yedek: sayfa çevirme konumu değiştirmediyse sonraki/önceki bölümü doğrudan aç.
   let turning = false, stuck = 0;
   const within = (p, ms) => Promise.race([p, new Promise(res => setTimeout(res, ms))]);
+  // ---- Sayfa çevirme efekti: görünen sayfanın kopyası sırttan 3D döner ----
+  const flipOn = () => !scroll && (rs().pageTurn || 'curl') === 'curl' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function capture() {
+    const src = stage.querySelector('iframe'), cont = stage.querySelector('.epub-container') || stage;
+    const doc = src?.contentDocument;
+    if (!doc?.documentElement) return null;
+    const sr = stage.getBoundingClientRect(), fr = src.getBoundingClientRect(), cr = cont.getBoundingClientRect();
+    return { html: `<!doctype html>${doc.documentElement.outerHTML}`, fx: fr.left - cr.left, fy: fr.top - cr.top, fw: fr.width, fh: fr.height, box: { x: cr.left - sr.left, y: cr.top - sr.top, w: cr.width, h: cr.height } };
+  }
+  // Kopyanın bir bölgesini (clipX..clipX+clipW) gösteren yüz
+  function face(cap, clipX, clipW, cls = '') {
+    const el = document.createElement('div');
+    el.className = `flip-face ${cls}`;
+    const f = document.createElement('iframe');
+    f.setAttribute('sandbox', 'allow-same-origin'); f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1;
+    Object.assign(f.style, { position: 'absolute', left: `${cap.fx - clipX}px`, top: `${cap.fy}px`, width: `${cap.fw}px`, height: `${cap.fh}px`, border: '0', pointerEvents: 'none', background: 'transparent' });
+    const ready = new Promise(res => { f.onload = res; setTimeout(res, 700); });
+    f.srcdoc = cap.html;
+    el.appendChild(f);
+    el.ready = ready;
+    return el;
+  }
+  function flipLayer(cap) {
+    const w = document.createElement('div');
+    w.className = 'flip-wrap';
+    Object.assign(w.style, { left: `${cap.box.x}px`, top: `${cap.box.y}px`, width: `${cap.box.w}px`, height: `${cap.box.h}px` });
+    stage.appendChild(w);
+    return w;
+  }
+  const place = (el, x, w) => Object.assign(el.style, { left: `${x}px`, width: `${w}px` });
+  async function flipTurn(dir, navigate) {
+    const A = capture();
+    if (!A) return navigate();
+    const W = A.box.w, H = A.box.h, two = spreadNow, half = W / 2;
+    const layer = flipLayer(A);
+    // Önce eski görüntüyü örtü olarak koy (gezinirken değişim görünmesin)
+    const cover = face(A, 0, W); place(cover, 0, W); layer.appendChild(cover);
+    await cover.ready;
+    await navigate();
+    const B = capture();
+    if (!B) { layer.remove(); return; }
+    // Dönen yaprak: sırt çizgisi tek sayfada sol kenar, iki sayfada orta
+    const spineX = two ? half : 0, leafW = two ? half : W;
+    const leaf = document.createElement('div'); leaf.className = 'flip-leaf'; place(leaf, spineX, leafW);
+    let front, back, under = null;
+    if (dir > 0) {
+      front = face(A, spineX, leafW, 'front');               // eski sağ sayfa (ya da tek sayfa) kalkar
+      back = two ? face(B, 0, half, 'back') : face(B, 0, 0, 'back paper'); // arkası: yeni sol sayfa
+      if (two) { under = face(A, 0, half); place(under, 0, half); }      // sol: eski sol sayfa, yaprak inene dek
+    } else {
+      front = face(B, spineX, leafW, 'front');               // önceki sağ sayfa (ya da tek sayfa) iner
+      back = two ? face(A, 0, half, 'back') : face(A, 0, 0, 'back paper');
+      under = two ? face(A, half, half) : face(A, 0, W);     // eski sayfa yaprak kapatana dek görünür
+      place(under, two ? half : 0, two ? half : W);
+    }
+    leaf.append(front, back);
+    const shadow = document.createElement('div'); shadow.className = 'flip-shadow';
+    layer.append(...(under ? [under] : []), shadow, leaf);
+    await Promise.all([front.ready, back.ready, under?.ready].filter(Boolean));
+    cover.remove();
+    const a0 = dir > 0 ? 0 : -180, a1 = dir > 0 ? -180 : 0, ms = 560 * (window.__flipSlow || 1);
+    await new Promise(res => {
+      const t0 = performance.now();
+      const step = now => {
+        const t = Math.min(1, (now - t0) / ms), e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+        const a = a0 + (a1 - a0) * e, rad = a * Math.PI / 180;
+        leaf.style.transform = `rotateY(${a}deg)`;
+        const k = Math.abs(Math.sin(rad));
+        leaf.style.setProperty('--shade', (k * 0.45).toFixed(3));
+        // yaprağın kenarının düştüğü yerde gölge
+        const edge = spineX + leafW * Math.cos(rad);
+        Object.assign(shadow.style, { left: `${Math.min(edge, spineX + leafW) - (a < -90 ? 0 : 0)}px`, opacity: (k * 0.9).toFixed(3) });
+        shadow.classList.toggle('rev', a < -90);
+        if (under && dir > 0 && a < -90) under.style.visibility = 'hidden';
+        if (under && dir < 0 && two && a > -90) under.style.visibility = 'hidden';
+        if (t < 1) requestAnimationFrame(step); else res();
+      };
+      requestAnimationFrame(step);
+    });
+    layer.remove();
+  }
+
+  let flipping = false;
   async function turn(dir) {
+    if (turning || flipping) return;
+    if (flipOn()) {
+      flipping = true;
+      try { await flipTurn(dir, () => turnRaw(dir)); } catch (e) { console.warn('çevirme efekti', e); stage.querySelectorAll('.flip-wrap').forEach(x => x.remove()); }
+      finally { flipping = false; }
+      return;
+    }
+    return turnRaw(dir);
+  }
+  async function turnRaw(dir) {
     if (turning) return;
     turning = true;
     const before = last?.start?.cfi;
@@ -1088,6 +1182,11 @@ async function renderSplit(view, id) {
 // Okuyucudan kitap sayfasına dönüş: kitap sayfasından gelindiyse geçmişte geri git
 // (yoksa kitap sayfasındaki "geri" tekrar okuyucuya döner).
 function closeReader(id) {
+  const prev = window.__lastNonRead || '';
+  if (prev === '#/hall' || prev === '#/shelf') {
+    if ((window.__navCount || 0) > 1) history.back(); else location.replace(prev);
+    return;
+  }
   const target = `#/book/${encodeURIComponent(id)}`;
   if (window.__lastNonRead === target && (window.__navCount || 0) > 1) history.back();
   else location.replace(target);
