@@ -432,15 +432,32 @@ export async function renderHall(view) {
     }
     return c;
   }
+  // Açık renk büyük taşlar (döşeme taşı): döşenebilir Voronoi, aralarda derz
+  let stonesCache = null;
   function tilesCanvas() {
-    const c = document.createElement('canvas'); c.width = c.height = 512;
-    const x = c.getContext('2d'); x.fillStyle = '#e6dccb'; x.fillRect(0, 0, 512, 512);
-    const tones = ['#b86b45', '#c47a52', '#a95f3d', '#bf7148', '#cc865c'];
+    if (stonesCache) return stonesCache;
+    const N = 512, c = document.createElement('canvas'); c.width = c.height = N;
+    const x = c.getContext('2d'), img = x.createImageData(N, N), d = img.data;
     let sd = 5; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
-    for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
-      x.fillStyle = tones[Math.floor(rnd() * tones.length)]; x.fillRect(i * 128 + 3, j * 128 + 3, 122, 122);
-      for (let k = 0; k < 40; k++) { x.fillStyle = `rgba(${rnd() > 0.5 ? '255,230,200' : '60,30,15'},${0.05 + rnd() * 0.06})`; x.beginPath(); x.arc(i * 128 + 3 + rnd() * 122, j * 128 + 3 + rnd() * 122, 2 + rnd() * 8, 0, 7); x.fill(); }
+    const seeds = [];
+    for (let gy = 0; gy < 4; gy++) for (let gx = 0; gx < 4; gx++) seeds.push([(gx + 0.2 + rnd() * 0.6) * N / 4, (gy + 0.2 + rnd() * 0.6) * N / 4]);
+    const tones = seeds.map(() => { const t = 0.82 + rnd() * 0.14, w = rnd(); return [236 * t + w * 8, 228 * t + w * 4, 214 * t - w * 4]; });
+    for (let y = 0; y < N; y++) for (let xx = 0; xx < N; xx++) {
+      let b1 = 1e9, b2 = 1e9, bi = 0;
+      for (let i = 0; i < seeds.length; i++) {
+        let dx = Math.abs(xx - seeds[i][0]), dy = Math.abs(y - seeds[i][1]);
+        if (dx > N / 2) dx = N - dx; if (dy > N / 2) dy = N - dy;
+        const dd = dx * dx + dy * dy;
+        if (dd < b1) { b2 = b1; b1 = dd; bi = i; } else if (dd < b2) b2 = dd;
+      }
+      const edge = Math.sqrt(b2) - Math.sqrt(b1), k = (y * N + xx) * 4, tn = tones[bi];
+      const n = (rnd() - 0.5) * 14;
+      if (edge < 5) { const g2 = 150 + edge * 8; d[k] = g2; d[k + 1] = g2 - 4; d[k + 2] = g2 - 12; }
+      else { const sh = edge < 12 ? 0.92 + edge / 150 : 1; d[k] = tn[0] * sh + n; d[k + 1] = tn[1] * sh + n; d[k + 2] = tn[2] * sh + n; }
+      d[k + 3] = 255;
     }
+    x.putImageData(img, 0, 0);
+    stonesCache = c;
     return c;
   }
   // Camın ardındaki bahçe manzarası
@@ -487,9 +504,9 @@ export async function renderHall(view) {
     const lawn = new T.Mesh(keep(new T.CircleGeometry(9, 40)), keep(new T.MeshStandardMaterial({ color: phase === 'night' ? '#16241a' : '#6f9a55', roughness: 1 })));
     lawn.rotation.x = -Math.PI / 2; lawn.position.set(cxg, -0.02, czg); g.add(lawn);
     // zemin: pişmiş toprak karo
-    const tt = keep(canvasTex(tilesCanvas(), { repeat: [gw / 1.2, gd / 1.2] }));
+    const tt = keep(canvasTex(tilesCanvas(), { repeat: [gw / 2.6, gd / 2.6] }));
     const tn = keep(new T.CanvasTexture(normalCanvas(tilesCanvas(), 4))); tn.wrapS = tn.wrapT = T.RepeatWrapping; tn.repeat.copy(tt.repeat);
-    const gf = new T.Mesh(keep(new T.PlaneGeometry(gw, gd)), keep(new T.MeshStandardMaterial({ map: tt, normalMap: tn, normalScale: new T.Vector2(0.5, 0.5), roughness: 0.6 })));
+    const gf = new T.Mesh(keep(new T.PlaneGeometry(gw, gd)), keep(new T.MeshStandardMaterial({ map: tt, normalMap: tn, normalScale: new T.Vector2(0.7, 0.7), roughness: 0.75 })));
     gf.rotation.x = -Math.PI / 2; gf.position.set(cxg, 0.002, czg); g.add(gf);
     // alçak beyaz duvar + cam duvarlar + çerçeveler
     const knee = 0.55;
