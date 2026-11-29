@@ -332,6 +332,7 @@ export async function renderHall(view) {
       const pm = new T.PMREMGenerator(renderer);
       const env = pm.fromEquirectangular(tex).texture; tex.dispose(); pm.dispose();
       envTex = env; keep(env); if (gmode === 'real' && !motion) scene.environment = env; applyEnvK();
+      setTimeout(warmUp, 50);
       requestRender();
     } catch (e) { console.warn('ortam haritası', e); }
   })();
@@ -551,7 +552,7 @@ export async function renderHall(view) {
       beam.position.set(0.2, 1.2, HALF - 1.4); beam.rotation.x = 1.1; g.add(beam);
     }
     const sun = new T.DirectionalLight(PH.light, PH.li * 1.6); sun.position.set(0.6, 6, HALF + 2.2);
-    sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
+    sun.castShadow = gmode === 'real'; sun.shadow.mapSize.set(1024, 1024); sun.shadow.radius = 3; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
     Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 6, bottom: -6, near: 0.5, far: 20 }); sun.target.position.set(0, 0, -1); g.add(sun); g.add(sun.target);
     // tavan lambaları (masa ve oturma köşesi üstünde)
     for (const pz of [-2.5, 2.75]) {
@@ -561,7 +562,7 @@ export async function renderHall(view) {
       const b2 = new T.Mesh(keep(new T.SphereGeometry(0.05, 12, 8)), M.bulb); b2.position.y = -0.85; pend.add(b2);
       const pl = new T.SpotLight('#ffe2b8', 16 * PH.lamps, 0, 1.25, 0.85, 1.5); pl.position.y = -0.9; pend.add(pl);
       pl.target.position.set(0, -3.5, 0); pend.add(pl.target);
-      pl.castShadow = quality >= 2; pl.shadow.mapSize.set(1024, 1024); pl.shadow.bias = -0.0006; pl.shadow.normalBias = 0.02; pl.shadow.radius = 4;
+      pl.castShadow = false; pl.shadow.bias = -0.0006; pl.shadow.normalBias = 0.02; pl.shadow.radius = 4;
 
       g.add(pend);
     }
@@ -795,6 +796,16 @@ export async function renderHall(view) {
     scene.traverse(o => { for (const m of [].concat(o.material || [])) m.needsUpdate = true; });
     if (!on) refreshShadows();
   }
+  // İki çizim halinin gölgelendiricilerini önceden hazırla: hareket başlayıp durunca takılma olmasın
+  function warmUp() {
+    if (gmode === 'fast') return;
+    try {
+      const keep0 = motion;
+      setMotion(true); applyCam(); renderer.compile(scene, camera);
+      motion = null; setMotion(false); renderer.compile(scene, camera);
+      if (keep0) setMotion(true);
+    } catch { /* yok */ }
+  }
   // Hareket bitince bir kez kaliteli kare: ekran kartıyla köşe gölgeleri (ambient occlusion)
   let composer = null, gtao = null, finalT = 0;
   (async () => {
@@ -807,8 +818,8 @@ export async function renderHall(view) {
       composer = new EffectComposer(renderer);
       composer.addPass(new RenderPass(scene, camera));
       gtao = new GTAOPass(scene, camera, sz.x, sz.y);
-      gtao.updateGtaoMaterial({ radius: 0.45, distanceExponent: 1.4, thickness: 1.5, scale: 1.4, samples: 16 });
-      gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
+      gtao.updateGtaoMaterial({ radius: 0.45, distanceExponent: 1.4, thickness: 1.5, scale: 1.4, samples: 8 });
+      gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 5, rings: 2, samples: 8 });
       gtao.blendIntensity = 1;
       composer.addPass(gtao);
       composer.addPass(new OutputPass());
