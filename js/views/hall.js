@@ -2,6 +2,7 @@
 // Kaydırarak etrafa bakılır; rafa dokununca ona yürünür; kitaba dokununca raftan çıkar ve bilgi kartı açılır.
 import { state, displayTitle, genreColor, colorFor } from '../store.js';
 import { $, $$, coverUrlOf, coverKeyOf } from '../ui.js';
+import { db } from '../db.js';
 import { groups, buildLeads, seriesKey, colorKey, hash, lastName, colors, saveColors, dominantColor, lum, openBookPopup } from './shelf.js';
 
 const MODES = { genre: 'Tür', author: 'Yazar', status: 'Durum' };
@@ -800,7 +801,7 @@ export async function renderHall(view) {
     window.__hallLastHit = hit ? { name: hit.object === bodyMesh ? 'body' : frontMeshes.includes(hit.object) ? 'front' : hit.object.userData.bay != null ? 'bay' : hit.object.userData.spot || 'other', id: hit.instanceId, geo: hit.object.geometry?.parameters, d: hit.distance, p: hit.point && [hit.point.x, hit.point.y, hit.point.z].map(v => +v.toFixed(2)) } : null;
     if (!hit) return;
     const o = hit.object;
-    if (o.userData.deskBook) { const b = state.books.find(x => x.id === o.userData.deskBook); if (b) { sound('out'); openBookPopup(b, { color: spineHex(b) }); } return; }
+    if (o.userData.deskBook) { const b = state.books.find(x => x.id === o.userData.deskBook); if (b) { sound('out'); openBookPopup(b, { color: spineHex(b), onRead: snapRoom }); } return; }
     let it = null;
     if (o === bodyMesh && hit.instanceId != null) it = bookIndex[hit.instanceId];
     else if (frontMeshes.includes(o) && hit.instanceId != null) it = bookIndex[frontMeshes.indexOf(o) * PER + hit.instanceId];
@@ -831,8 +832,22 @@ export async function renderHall(view) {
     });
     sound('out');
     run(0, 1, 280).then(() => {
-      openBookPopup(it.b, { color: spineHex(it.b), onClose: () => { sound('in'); run(1, 0, 260).then(() => { pulled = null; requestRender(); }); } });
+      openBookPopup(it.b, { color: spineHex(it.b), onRead: snapRoom, onClose: () => { sound('in'); run(1, 0, 260).then(() => { pulled = null; requestRender(); }); } });
     });
+  }
+
+  // ---------- Okuma için oda görüntüsü: masadaki sandalyeden bakış ----------
+  function snapRoom() {
+    try {
+      const keepP = pos.clone(), ky = yaw, kp = pitch, kf = fov;
+      pos.set(...V.desk.p); yaw = V.desk.yaw; pitch = -0.02; fov = 70;
+      applyCam(); renderer.render(scene, camera);
+      const url = renderer.domElement.toDataURL('image/jpeg', 0.82);
+      pos.copy(keepP); yaw = ky; pitch = kp; fov = kf; applyCam(); renderer.render(scene, camera);
+      window.__roomBg = url;
+      db.putMeta('roomBg', { url, at: Date.now(), phase }).catch(() => {});
+      return url;
+    } catch { return null; }
   }
 
   // ---------- Boyut, mod ----------
@@ -852,6 +867,7 @@ export async function renderHall(view) {
   build();
   resize();
   $('#hall-load', view)?.remove();
+  setTimeout(() => { if (view.isConnected) snapRoom(); }, 2500); // normal okuyucuda da "Oda" arka planı için
   $$('[data-view]', view).forEach(b => b.classList.toggle('on', b.dataset.view === 'lib'));
   requestRender();
 

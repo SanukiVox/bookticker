@@ -829,3 +829,31 @@ body.shelf-mode #view { padding: 0; max-width: none; }
 .pop-card { --surface: #ffffff; --surface-2: #e9dfcf; --line: #e2d9cd; --text: #24202a; --accent: #7b3f61; --accent-text: #ffffff; }
 .pop-card .btn { color: #2a1c13; background: #fffaf2; border-color: #e2d4bd; }
 .pop-card .btn.primary { color: #fff; background: #7b3f61; border-color: transparent; }
+
+/* ===== 🛋 Oda modunda okuma: arka planda çalışma odası, önde kitap sayfası ===== */
+.reader .r-roombg { display: none; }
+.reader.room { background: #2a2018; }
+.reader.room .r-roombg { display: block; position: absolute; inset: -12px; z-index: 0;
+  background: var(--roombg, radial-gradient(120% 90% at 50% 20%, #f1e4cc, #b99a74 60%, #6b5038)) center / cover no-repeat;
+  filter: blur(3px) brightness(.82) saturate(1.05); }
+.reader.room .r-roombg::after { content: ''; position: absolute; inset: 0;
+  background: radial-gradient(90% 70% at 50% 45%, rgba(255,214,150,.12), rgba(20,12,6,.55) 100%); }
+.reader.room .r-stage { z-index: 1; left: 16px; right: 20px; top: calc(var(--safe-top) + 40px); bottom: calc(var(--safe-bottom) + 40px);
+  background: var(--rbg); border-radius: 3px 8px 8px 3px; overflow: hidden;
+  box-shadow: 1px 1px 0 color-mix(in srgb, var(--rbg) 92%, #000), 2px 2px 0 color-mix(in srgb, var(--rbg) 86%, #6b5038),
+    3px 3px 0 color-mix(in srgb, var(--rbg) 92%, #000), 4px 4px 0 color-mix(in srgb, var(--rbg) 80%, #6b5038),
+    5px 6px 0 color-mix(in srgb, var(--rbg) 70%, #6b5038), 0 24px 50px rgba(0,0,0,.6), 0 4px 12px rgba(0,0,0,.35); }
+/* sırt tarafında hafif gölge ve kâğıt dokusu (metnin üstünde, dokunmayı engellemez) */
+.reader.room .r-stage::after { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 1;
+  background: linear-gradient(90deg, rgba(60,40,20,.16), rgba(60,40,20,0) 5%, rgba(0,0,0,0) 95%, rgba(60,40,20,.08)),
+    radial-gradient(140% 100% at 50% 50%, rgba(0,0,0,0) 70%, rgba(90,60,30,.10)); mix-blend-mode: multiply; }
+@media (orientation: landscape) and (min-width: 900px) {
+  .reader.room.epub:not(.scroll) .r-stage::after { background: linear-gradient(90deg, rgba(60,40,20,.12), rgba(0,0,0,0) 4%, rgba(0,0,0,0) 46%, rgba(60,40,20,.22) 50%, rgba(0,0,0,0) 54%, rgba(0,0,0,0) 96%, rgba(60,40,20,.12)); }
+}
+.reader.room .r-tap { z-index: 2; }
+.reader.room .r-status { z-index: 1; color: #f6ead6; opacity: .9; text-shadow: 0 1px 3px rgba(0,0,0,.7); bottom: calc(var(--safe-bottom) + 12px); }
+/* PDF: sayfalar odanın önünde süzülür */
+.reader.room.pdf .r-stage { background: transparent; box-shadow: none; border-radius: 0; left: 0; right: 0; top: var(--safe-top); bottom: 0; }
+.reader.room.pdf .r-stage::after { display: none; }
+.reader.room .pdf-paged .pdf-sheet canvas, .reader.room .pdf-page canvas { box-shadow: 1px 1px 0 #ece2cf, 2px 2px 0 #ddd0b6, 3px 3px 0 #efe6d4, 4px 5px 0 #cdbd9e, 0 22px 46px rgba(0,0,0,.6); }
+.reader.room .pdf-page { background: transparent; }

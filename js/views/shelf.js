@@ -214,7 +214,7 @@ async function openBook(el, view) {
   void view;
 }
 
-export function openBookPopup(b, { color, onClose } = {}) {
+export function openBookPopup(b, { color, onClose, onRead } = {}) {
   const h = hash(b.id), thick = 20 + (h % 15);
   const col = (color || '').trim() || spineColor(b);
   const k = coverKeyOf(b);
@@ -240,7 +240,7 @@ export function openBookPopup(b, { color, onClose } = {}) {
       <div class="pc-chips"><span>${st.emoji} ${esc(st.name)}</span>${b.translation === 'Var' ? '<span>🇹🇷 Türkçesi var</span>' : ''}${b.goodreads ? `<span>${stars(b.goodreads)}</span>` : ''}${b.spicy != null && b.spicy !== '' ? `<span>🌶 ${fmtScore(b.spicy)}</span>` : ''}${b.myRating ? `<span>Benim: ${fmtScore(b.myRating)}</span>` : ''}</div>
       ${pct != null ? `<div class="progress" style="height:6px;margin:8px 0"><span style="width:${pct}%"></span></div>` : ''}
       ${b.review || b.summary ? `<p class="pc-r">${esc(b.review || b.summary)}</p>` : ''}
-      <div class="btn-row"><a class="btn primary" href="#/book/${enc(b.id)}">Kitaba git</a>${fs && fs.where === 'local' ? `<a class="btn" href="#/read/${enc(b.id)}">📖 Oku</a>` : ''}<button class="btn" data-x>Rafa koy</button></div>
+      <div class="btn-row"><a class="btn primary" href="#/book/${enc(b.id)}">Kitaba git</a>${fs && fs.where === 'local' ? `<a class="btn" data-read href="#/read/${enc(b.id)}${onRead ? '?room=1' : ''}">📖 Oku</a>` : ''}<button class="btn" data-x>Rafa koy</button></div>
     </div>`;
   document.body.appendChild(ov);
   if (k) coverUrlOf(k).then(u => { if (u) $('.front', ov).style.backgroundImage = `url("${u}")`; }).catch(() => {});
@@ -263,5 +263,6 @@ export function openBookPopup(b, { color, onClose } = {}) {
     setTimeout(() => ov.remove(), 380);
   };
   ov.addEventListener('click', e => { if (e.target === ov || e.target.closest('[data-x]')) close(); });
+  $('a[data-read]', ov)?.addEventListener('click', () => { try { onRead?.(); } catch { /* yok */ } });
   $$('a', ov).forEach(a => a.addEventListener('click', () => setTimeout(() => ov.remove(), 50)));
 }

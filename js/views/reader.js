@@ -93,8 +93,11 @@ export async function renderReader(view, [id], query) {
   }
 
   const s = rs();
+  // 🛋 Oda modu: arka planda çalışma odası, önde kitap sayfası (salondan "Oku" ya da Aa → Okuma yeri)
+  const roomOn = query.get('room') === '1' || s.bg === 'room';
   view.innerHTML = `
-    <div class="reader ${book.file.type}${book.file.type === 'epub' && s.flow === 'scroll' ? ' scroll' : ''}" id="reader" data-rtheme="${s.theme}">
+    <div class="reader ${book.file.type}${book.file.type === 'epub' && s.flow === 'scroll' ? ' scroll' : ''}${roomOn ? ' room' : ''}" id="reader" data-rtheme="${s.theme}">
+      <div class="r-roombg" aria-hidden="true"></div>
       <div class="r-stage" id="stage"></div>
       ${book.file.type === 'epub' && s.flow !== 'scroll' ? '<div class="r-tap r-tap-l" data-zone="left"></div><div class="r-tap r-tap-r" data-zone="right"></div>' : ''}
       <div class="r-status" id="r-status"><span id="r-chap"></span><span id="r-pct"></span></div>
@@ -120,6 +123,15 @@ export async function renderReader(view, [id], query) {
     </div>`;
   const root = $('#reader', view);
   const stage = $('#stage', root);
+  async function setRoom(on) {
+    root.classList.toggle('room', on);
+    if (on && !root.style.getPropertyValue('--roombg')) {
+      const u = window.__roomBg || (await db.getMeta('roomBg').catch(() => null))?.url;
+      if (u) root.style.setProperty('--roombg', `url("${u}")`);
+    }
+    requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+  }
+  if (roomOn) setRoom(true);
 
   // ---------- Okuma süresi ----------
   const goalCheck = () => {
@@ -299,6 +311,7 @@ export async function renderReader(view, [id], query) {
     sheet({
       title: 'Görünüm',
       body: `<div class="f-block"><h3>Arka plan</h3><div class="r-themes">${Object.entries(THEMES).map(([k, t]) => `<button data-th="${k}" class="${s.theme === k ? 'on' : ''}" style="background:${t.bg};color:${t.fg}">${t.label}</button>`).join('')}</div></div>
+        <div class="f-block"><h3>Okuma yeri</h3><div class="chip-wrap"><button class="chip ${root.classList.contains('room') ? '' : 'on'}" data-rbg="plain">▢ Düz</button><button class="chip ${root.classList.contains('room') ? 'on' : ''}" data-rbg="room">🛋 Çalışma odası</button></div><p class="small muted" style="margin-top:6px">Oda: arka planda 3D çalışma odan, önde kitap sayfası. Görüntü, salonu en son açtığın andaki ışıkla gelir.</p></div>
         ${isEpub ? `<div class="f-block"><h3>Yazı boyutu</h3><div class="range-row"><button class="btn" data-fs="-10">A−</button><b id="fs-val" style="flex:1;text-align:center">%${s.fontSize}</b><button class="btn" data-fs="10">A+</button></div></div>
         <div class="f-block"><h3>Okuma düzeni</h3><div class="chip-wrap"><button class="chip ${s.flow !== 'scroll' ? 'on' : ''}" data-flow="paged">📖 Sayfa sayfa</button><button class="chip ${s.flow === 'scroll' ? 'on' : ''}" data-flow="scroll">📜 Kaydırarak oku</button></div><p class="small muted" style="margin-top:6px">Sayfa çevrilemiyorsa "Kaydırarak oku"yu seç: metin web sayfası gibi parmakla aşağı kaydırılır.</p></div>
         <div class="f-block"><h3>Yazı tipi</h3><div class="chip-wrap">${Object.entries(FONTS).map(([k, [l]]) => `<button class="chip ${s.font === k ? 'on' : ''}" data-ff="${k}">${l}</button>`).join('')}</div></div>
@@ -311,6 +324,11 @@ export async function renderReader(view, [id], query) {
         ${pdfInfoBlock(ctrl)}
         <div class="f-block"><h3>Sayfaya git</h3><div class="range-row"><input id="goto-p" type="number" inputmode="numeric" min="1" max="${ctrl.rangeMax()}" placeholder="1–${ctrl.rangeMax()}" style="flex:1;height:44px;border-radius:10px;border:1px solid var(--line);padding:0 12px;background:var(--surface)"><button class="btn primary" id="goto-go">Git</button></div></div>`}`,
       onMount: (el, close) => {
+        $$('[data-rbg]', el).forEach(b => b.addEventListener('click', () => {
+          s.bg = b.dataset.rbg; saveSettings();
+          $$('[data-rbg]', el).forEach(x => x.classList.toggle('on', x === b));
+          setRoom(s.bg === 'room');
+        }));
         $$('[data-th]', el).forEach(b => b.addEventListener('click', () => {
           s.theme = b.dataset.th; root.dataset.rtheme = s.theme; ctrl.applyStyle();
           $$('[data-th]', el).forEach(x => x.classList.toggle('on', x === b)); saveSettings();
