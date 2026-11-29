@@ -1,7 +1,7 @@
 // 🏛 3D Çalışma Odası (three.js): U biçiminde tavana kadar kitaplık, ortada çalışma masası, diğer yarıda oturma köşesi.
 // Kaydırarak etrafa bakılır; rafa dokununca ona yürünür; kitaba dokununca raftan çıkar ve bilgi kartı açılır.
 import { state, displayTitle, genreColor, colorFor } from '../store.js';
-import { $, $$, coverUrlOf, coverKeyOf } from '../ui.js';
+import { $, $$, coverUrlOf, coverKeyOf, toast } from '../ui.js';
 import { db } from '../db.js';
 import { groups, buildLeads, seriesKey, colorKey, hash, lastName, colors, saveColors, dominantColor, lum, openBookPopup } from './shelf.js';
 
@@ -271,6 +271,7 @@ export async function renderHall(view) {
     <div class="hall-top">
       <a class="icon-btn" href="#/" aria-label="Geri"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></a>
       <b>Çalışma Odası</b>
+      <button class="icon-btn" id="hall-gm" aria-label="Görüntü kipi" title="Gerçekçi / Akıcı" style="font-size:17px">${(localStorage.getItem('hall.gmode') || 'real') === 'fast' ? '⚡' : '✨'}</button>
       <button class="icon-btn" id="hall-snd" aria-label="Ses" style="font-size:18px">${localStorage.getItem('hall.sound') === '0' ? '🔇' : '🔊'}</button>
       <div class="seg mini">${Object.entries(MODES).map(([k, l]) => `<button class="${k === mode ? 'on' : ''}" data-mode="${k}">${l}</button>`).join('')}</div>
     </div>
@@ -291,18 +292,35 @@ export async function renderHall(view) {
   let renderer;
   try { renderer = new T.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' }); }
   catch { $('#hall-load', view).textContent = 'Bu cihaz 3D görüntüyü desteklemiyor. "▤" ile düz raflara geçebilirsin.'; return () => document.body.classList.remove('shelf-mode'); }
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  let quality = Number(localStorage.getItem('hall.q') || 2);
+  const dprFor = q => Math.min(window.devicePixelRatio || 1, q >= 2 ? 2 : 1.25);   // dururken
+  const dprMove = () => Math.min(window.devicePixelRatio || 1, quality >= 2 ? 1 : 0.8); // hareket ederken
+  let lowRes = false;
+  const setRes = low => {
+    if (low === lowRes) return;
+    lowRes = low;
+    const sz = renderer.getSize(new T.Vector2());
+    renderer.setPixelRatio(low ? dprMove() : dprFor(quality));
+    renderer.setSize(sz.x, sz.y, false);
+    if (!low && composer) composer.setSize(sz.x, sz.y);
+  };
+  renderer.setPixelRatio(dprFor(quality));
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.92;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  renderer.shadowMap.type = T.PCFShadowMap;
+  renderer.shadowMap.autoUpdate = false; // oda sabit: gölgeler bir kez hesaplanır, gerekince yenilenir
+  const refreshShadows = () => { renderer.shadowMap.needsUpdate = true; };
   const scene = new T.Scene();
   scene.background = new T.Color('#ece5d8');
   const camera = new T.PerspectiveCamera(72, 1, 0.03, 40);
   const disposables = [];
   const keep = o => { disposables.push(o); return o; };
   const phase = dayPhase(), PH = PHASE[phase];
-  scene.add(new T.HemisphereLight('#fff6e8', '#9a8468', PH.hemi * 0.22));
+  const hemi = new T.HemisphereLight('#fff6e8', '#9a8468', PH.hemi * 0.22); scene.add(hemi);
+  // Görüntü kipi: 'real' = durunca gerçekçi (gölge, ışık haritası, köşe gölgesi), hareket ederken sade; 'fast' = hep sade
+  let gmode = localStorage.getItem('hall.gmode') || 'real';
+  let envTex = null, motion = null; // motion: sade çizim açık mı
   const envK = phase === 'night' ? 0.22 : 0.45;
   const applyEnvK = () => scene.traverse(o => { for (const m of [].concat(o.material || [])) if ('envMapIntensity' in m) m.envMapIntensity = envK; });
   // Gerçek bir dairenin ışık haritası (Poly Haven, CC0): yumuşak ortam ışığı ve yansımalar
@@ -313,7 +331,7 @@ export async function renderHall(view) {
       tex.mapping = T.EquirectangularReflectionMapping;
       const pm = new T.PMREMGenerator(renderer);
       const env = pm.fromEquirectangular(tex).texture; tex.dispose(); pm.dispose();
-      scene.environment = env; keep(env); applyEnvK();
+      envTex = env; keep(env); if (gmode === 'real' && !motion) scene.environment = env; applyEnvK();
       requestRender();
     } catch (e) { console.warn('ortam haritası', e); }
   })();
@@ -499,7 +517,7 @@ export async function renderHall(view) {
     const fl2 = new T.Group(); fl2.position.set(-W / 2 + 0.35, 0, 4.65);
     cyl(0.14, 0.16, 0.03, M.brass, 0, 0.015, 0, fl2, 16); cyl(0.012, 0.012, 1.55, M.brass, 0, 0.8, 0, fl2, 8);
     const fsh = new T.Mesh(keep(new T.CylinderGeometry(0.14, 0.22, 0.26, 24, 1, true)), keep(new T.MeshStandardMaterial({ color: '#efe2c6', emissive: '#4a3a1e', side: T.DoubleSide }))); fsh.position.y = 1.62; fl2.add(fsh);
-    const flp = new T.PointLight('#ffd49a', 2.8 * PH.lamps, 0, 2); flp.position.y = 1.55; fl2.add(flp);
+
     g.add(fl2);
     // büyük bitki (pencere köşesi, solda)
     const plant = new T.Group(); plant.position.set(-1.25, 0, HALF - 0.4);
@@ -543,8 +561,8 @@ export async function renderHall(view) {
       const b2 = new T.Mesh(keep(new T.SphereGeometry(0.05, 12, 8)), M.bulb); b2.position.y = -0.85; pend.add(b2);
       const pl = new T.SpotLight('#ffe2b8', 16 * PH.lamps, 0, 1.25, 0.85, 1.5); pl.position.y = -0.9; pend.add(pl);
       pl.target.position.set(0, -3.5, 0); pend.add(pl.target);
-      pl.castShadow = true; pl.shadow.mapSize.set(1024, 1024); pl.shadow.bias = -0.0006; pl.shadow.normalBias = 0.02; pl.shadow.radius = 4;
-      const fill = new T.PointLight('#ffe2b8', 3 * PH.lamps, 0, 1.6); fill.position.y = -0.7; pend.add(fill);
+      pl.castShadow = quality >= 2; pl.shadow.mapSize.set(1024, 1024); pl.shadow.bias = -0.0006; pl.shadow.normalBias = 0.02; pl.shadow.radius = 4;
+
       g.add(pend);
     }
     g.traverse(o => { if (o.isMesh && (o.userData.spot || o.parent?.userData?.spot)) { if (!o.userData.spot) o.userData.spot = o.parent.userData.spot; if (!pick.includes(o)) pick.push(o); } });
@@ -728,6 +746,7 @@ export async function renderHall(view) {
       o.castShadow = !basic && o.geometry?.type !== 'PlaneGeometry' && o.geometry?.type !== 'CircleGeometry';
     });
     applyEnvK();
+    refreshShadows();
     colorQueue(atlases);
     requestRender();
   }
@@ -765,9 +784,21 @@ export async function renderHall(view) {
   let anim = null, dirty = true, raf = 0, atBay = -1, ladderAnim = null, pulled = null;
   const requestRender = () => { dirty = true; if (!raf) raf = requestAnimationFrame(loop); };
   function applyCam() { camera.position.copy(pos); camera.rotation.order = 'YXZ'; camera.rotation.y = -yaw; camera.rotation.x = pitch; camera.fov = fov; camera.updateProjectionMatrix(); }
+  // Sade çizim: gölge ve ışık haritası kapalı, ortam ışığı biraz artar; durunca gerçekçi hale döner
+  function setMotion(on) {
+    on = on || gmode === 'fast';
+    if (on === motion) return;
+    motion = on;
+    renderer.shadowMap.enabled = !on;
+    scene.environment = on ? null : envTex;
+    hemi.intensity = PH.hemi * (on ? 0.62 : 0.22);
+    scene.traverse(o => { for (const m of [].concat(o.material || [])) m.needsUpdate = true; });
+    if (!on) refreshShadows();
+  }
   // Hareket bitince bir kez kaliteli kare: ekran kartıyla köşe gölgeleri (ambient occlusion)
   let composer = null, gtao = null, finalT = 0;
   (async () => {
+    if (quality < 2 || gmode === 'fast') return;
     try {
       const [{ EffectComposer }, { RenderPass }, { GTAOPass }, { OutputPass }] = await Promise.all([
         import('../../vendor/three-addons/postprocessing/EffectComposer.js'), import('../../vendor/three-addons/postprocessing/RenderPass.js'),
@@ -788,8 +819,24 @@ export async function renderHall(view) {
   })();
   function scheduleFinal() {
     clearTimeout(finalT);
-    if (!composer) return;
-    finalT = setTimeout(() => { if (anim || dragging || pulled || ladderAnim || inertia) return; try { applyCam(); composer.render(); } catch { composer = null; } }, 260);
+    finalT = setTimeout(() => {
+      if (anim || dragging || pulled || ladderAnim || inertia) return;
+      setRes(gmode === 'fast'); setMotion(false);
+      try { applyCam(); if (composer) composer.render(); else renderer.render(scene, camera); } catch { composer = null; renderer.render(scene, camera); }
+    }, 220);
+  }
+  // Akıcılık denetimi: hareket sırasında kare aralığı uzunsa (yaklaşık 30 kare/sn altı) hafif kipe geç
+  let lastFrame = 0, slowN = 0, fastN = 0;
+  function watchSpeed(now) {
+    const gap = lastFrame ? now - lastFrame : 0; lastFrame = now;
+    if (!gap || gap > 200) return;
+    if (gap > 34) { slowN++; fastN = 0; } else { fastN++; slowN = Math.max(0, slowN - 1); }
+    if (quality >= 2 && slowN > 24) {
+      quality = 1; slowN = 0;
+      try { localStorage.setItem('hall.q', '1'); } catch { /* yok */ }
+      renderer.setPixelRatio(dprFor(1)); resize();
+      composer = null; // köşe gölgeleri kapalı
+    }
   }
   function loop(now) {
     raf = 0;
@@ -802,12 +849,19 @@ export async function renderHall(view) {
     if (ladderAnim) {
       const t = Math.min(1, (now - ladderAnim.t0) / ladderAnim.ms), e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
       ladder.position.lerpVectors(ladderAnim.p0, ladderAnim.p1, e); ladder.quaternion.slerpQuaternions(ladderAnim.q0, ladderAnim.q1, e);
-      if (t >= 1) ladderAnim = null;
+      if (t >= 1) { ladderAnim = null; refreshShadows(); }
       dirty = true;
     }
     if (inertia && !dragging) { yaw += inertia; inertia *= 0.92; if (Math.abs(inertia) < 0.0002) inertia = 0; dirty = true; }
     if (pulled) dirty = true;
-    if (dirty) { dirty = false; applyCam(); renderer.render(scene, camera); scheduleFinal(); }
+    if (dirty) {
+      dirty = false; applyCam();
+      if (dragging || anim || inertia || ladderAnim || pinch) { setRes(true); setMotion(true); }
+      const t0 = performance.now(); renderer.render(scene, camera); const dt = performance.now() - t0;
+      if (dragging || anim) watchSpeed(now);
+      void dt;
+      scheduleFinal();
+    }
     if (anim || inertia || ladderAnim || pulled?.anim) raf = requestAnimationFrame(loop);
   }
   const angDiff = (a, b) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d; };
@@ -925,6 +979,13 @@ export async function renderHall(view) {
       if (kind === 'in') { const o = actx.createOscillator(), og = actx.createGain(); o.frequency.value = 110; og.gain.setValueAtTime(0.08, t0 + 0.2); og.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.32); o.connect(og).connect(actx.destination); o.start(t0 + 0.2); o.stop(t0 + 0.34); }
     } catch { /* ses yok */ }
   }
+  $('#hall-gm', view).addEventListener('click', e => {
+    gmode = gmode === 'fast' ? 'real' : 'fast';
+    try { localStorage.setItem('hall.gmode', gmode); } catch { /* yok */ }
+    e.currentTarget.textContent = gmode === 'fast' ? '⚡' : '✨';
+    toast(gmode === 'fast' ? '⚡ Akıcı: sade ışık, en hızlı' : '✨ Gerçekçi: durunca gölgeli ve ışıklı');
+    if (gmode === 'real' && !composer) location.reload(); else { motion = null; setMotion(false); setRes(gmode === 'fast'); requestRender(); }
+  });
   $('#hall-snd', view).addEventListener('click', e => {
     const off = localStorage.getItem('hall.sound') !== '0';
     try { localStorage.setItem('hall.sound', off ? '0' : '1'); } catch { /* yok */ }
@@ -1008,6 +1069,7 @@ export async function renderHall(view) {
 
   build();
   resize();
+  setMotion(false); setRes(gmode === 'fast');
   $('#hall-load', view)?.remove();
   setTimeout(() => { if (view.isConnected) snapRoom(); }, 2500); // normal okuyucuda da "Oda" arka planı için
   // Okuyucudan (ya da başka ekrandan) dönünce kalınan yerden devam: masa, koltuk ya da raf önü
