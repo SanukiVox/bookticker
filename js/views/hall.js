@@ -3,6 +3,7 @@
 import { state, displayTitle, genreColor, colorFor } from '../store.js';
 import { $, $$, coverUrlOf, coverKeyOf, toast } from '../ui.js';
 import { db } from '../db.js';
+import { buildLowerHall, zoneGraph, LOWER } from './house.js';
 import { groups, buildLeads, seriesKey, colorKey, hash, lastName, colors, saveColors, dominantColor, lum, openBookPopup } from './shelf.js';
 
 const MODES = { genre: 'Tür', author: 'Yazar', status: 'Durum' };
@@ -261,7 +262,7 @@ function drawSpine(x, cx, cy, b) {
 const BAYW = 0.88, SLOTW = BAYW - 0.05, NS = 5, NA = 5; // kısa duvar ve her kolda bölme sayısı
 const ROOMW = 2 * CD + NS * BAYW, HALF = 5.0, CEIL = 3.5;
 const DOOR = { z: 0.66, w: 0.96, h: 2.2 };
-const V = { garden: { p: [-3.3, 1.6, 2.5], yaw: -0.78, pitch: -0.14 }, lib: { p: [0, 1.6, 1.5], yaw: 0, pitch: 0.12 }, desk: { p: [0, 1.18, -3.2], yaw: Math.PI, pitch: -0.08 }, sofa: { p: [-1.9, 1.12, 3.0], yaw: 1.38, pitch: 0.02 }, window: { p: [0.2, 1.6, 2.2], yaw: Math.PI, pitch: 0.04 } };
+const V = { garden: { p: [-3.3, 1.6, 2.5], yaw: -0.78, pitch: -0.14 }, lib: { p: [0, 1.6, 1.5], yaw: 0, pitch: 0.12 }, desk: { p: [0, 1.18, -3.2], yaw: Math.PI, pitch: -0.08 }, sofa: { p: [-1.9, 1.12, 3.0], yaw: 1.38, pitch: 0.02 }, window: { p: [0.2, 1.6, 2.2], yaw: Math.PI, pitch: 0.04 }, hall: { p: [3.75, 1.6, 1.55], yaw: 0.18, pitch: 0.24 }, bath: { p: [3.35, 1.6, 2.3], yaw: 2.35, pitch: -0.08 } };
 
 export async function renderHall(view) {
   let mode = localStorage.getItem(LS_MODE) || 'genre';
@@ -281,7 +282,7 @@ export async function renderHall(view) {
     <div class="hall-bar">
       <button class="hall-btn ghost hall-nav" id="hall-prev" hidden aria-label="Önceki bölme">‹</button>
       <button class="hall-btn" id="hall-climb" hidden>🪜 Çık</button>
-      <button class="hall-btn ghost" data-view="lib">📚<span> Kitaplık</span></button><button class="hall-btn ghost" data-view="desk">🪑<span> Masa</span></button><button class="hall-btn ghost" data-view="sofa">🛋<span> Koltuk</span></button><button class="hall-btn ghost" data-view="garden">🌿<span> Bahçe</span></button>
+      <button class="hall-btn ghost" data-view="lib">📚<span> Kitaplık</span></button><button class="hall-btn ghost" data-view="desk">🪑<span> Masa</span></button><button class="hall-btn ghost" data-view="sofa">🛋<span> Koltuk</span></button><button class="hall-btn ghost" data-view="garden">🌿<span> Bahçe</span></button><button class="hall-btn ghost" data-view="hall">🚪<span> Hol</span></button><button class="hall-btn ghost" data-view="bath">🛁<span> Banyo</span></button>
       <button class="hall-btn ghost hall-nav" id="hall-next" hidden aria-label="Sonraki bölme">›</button>
     </div>
     <a class="hall-flat" href="#/shelf" aria-label="Düz raflar">▤</a>
@@ -514,8 +515,9 @@ export async function renderHall(view) {
     }
     // dış görünüm (cam ardındaki bahçe) — üç yanı saran büyük bir kuşak
     const vt = keep(canvasTex(gardenViewCanvas()));
-    vt.wrapS = T.RepeatWrapping; vt.repeat.set(2, 1);
-    const view = new T.Mesh(keep(new T.CylinderGeometry(9, 9, 7, 48, 1, true)), keep(new T.MeshBasicMaterial({ map: vt, side: T.BackSide })));
+    vt.wrapS = T.RepeatWrapping; vt.repeat.set(1.3, 1);
+    // yalnız bahçenin dış yanını saran yay (evin içine taşıp öbür odaları örtmesin)
+    const view = new T.Mesh(keep(new T.CylinderGeometry(9, 9, 7, 40, 1, true, Math.PI * 0.85, Math.PI * 1.3)), keep(new T.MeshBasicMaterial({ map: vt, side: T.BackSide })));
     view.position.set(cxg, 2.6, czg); g.add(view);
     const lawn = new T.Mesh(keep(new T.CircleGeometry(9, 40)), keep(new T.MeshStandardMaterial({ color: phase === 'night' ? '#16241a' : '#6f9a55', roughness: 1 })));
     lawn.rotation.x = -Math.PI / 2; lawn.position.set(cxg, -0.02, czg); g.add(lawn);
@@ -645,11 +647,16 @@ export async function renderHall(view) {
       wall(segA, -W / 2, -L + segA / 2, Math.PI / 2); wall(segB, -W / 2, z2 + segB / 2, Math.PI / 2);
       const top = new T.Mesh(keep(new T.PlaneGeometry(DOOR.w, CEIL - DOOR.h)), M.plaster); top.position.set(-W / 2, DOOR.h + (CEIL - DOOR.h) / 2, DOOR.z); top.rotation.y = Math.PI / 2; g.add(top);
     }
-    wall(2 * L, W / 2, 0, -Math.PI / 2); wall(W, 0, -L, 0); wall(W, 0, L, Math.PI);
+    {
+      const D2 = LOWER(W).door, z1 = D2.z - D2.w / 2, z2 = D2.z + D2.w / 2, segA = z1 + L, segB = L - z2;
+      wall(segA, W / 2, -L + segA / 2, -Math.PI / 2); wall(segB, W / 2, z2 + segB / 2, -Math.PI / 2);
+      const top = new T.Mesh(keep(new T.PlaneGeometry(D2.w, CEIL - D2.h)), M.plaster); top.position.set(W / 2, D2.h + (CEIL - D2.h) / 2, D2.z); top.rotation.y = -Math.PI / 2; g.add(top);
+    }
+    wall(W, 0, -L, 0); wall(W, 0, L, Math.PI);
     const ceil = new T.Mesh(keep(new T.PlaneGeometry(W, 2 * L)), M.ceiling); ceil.rotation.x = Math.PI / 2; ceil.position.y = CEIL; g.add(ceil);
     for (const bz of [-3.5, -1.2, 1.2, 3.5]) box(W, 0.16, 0.14, M.wood, 0, CEIL - 0.08, bz, g); // tavan kirişleri
     // oturma yarısında lambri ve süpürgelik
-    box(0.02, 0.95, L, M.panel, W / 2 - 0.01, 0.475, L / 2, g); box(0.03, 0.04, L, M.white, W / 2 - 0.02, 0.97, L / 2, g);
+    { const z2 = LOWER(W).door.z + LOWER(W).door.w / 2 + 0.08, len2 = L - z2; box(0.02, 0.95, len2, M.panel, W / 2 - 0.01, 0.475, z2 + len2 / 2, g); box(0.03, 0.04, len2, M.white, W / 2 - 0.02, 0.97, z2 + len2 / 2, g); }
     { const z2 = DOOR.z + DOOR.w / 2 + 0.08, len2 = L - z2; box(0.02, 0.95, len2, M.panel, -W / 2 + 0.01, 0.475, z2 + len2 / 2, g); box(0.03, 0.04, len2, M.white, -W / 2 + 0.02, 0.97, z2 + len2 / 2, g); }
     box(W, 0.95, 0.02, M.panel, 0, 0.475, L - 0.01, g);
     // köşe dolgu (U'nun köşeleri) ve kol uçları
@@ -1020,6 +1027,7 @@ export async function renderHall(view) {
 
       g.add(pend);
     }
+    g.add(buildLowerHall({ T, M, box, cyl, keep, canvasTex, pillowGeo, windowCanvas, woodMat, weaveN, phase, PH, W, CEIL }));
     g.traverse(o => { if (o.isMesh && (o.userData.spot || o.parent?.userData?.spot)) { if (!o.userData.spot) o.userData.spot = o.parent.userData.spot; if (!pick.includes(o)) pick.push(o); } });
     return g;
   }
@@ -1198,7 +1206,7 @@ export async function renderHall(view) {
       if (!(o.isMesh || o.isInstancedMesh)) return;
       const basic = o.material?.isMeshBasicMaterial || o.material?.transparent;
       o.receiveShadow = true;
-      o.castShadow = !basic && o.geometry?.type !== 'PlaneGeometry' && o.geometry?.type !== 'CircleGeometry';
+      o.castShadow = !basic && !o.userData.noSunShadow && o.geometry?.type !== 'PlaneGeometry' && o.geometry?.type !== 'CircleGeometry';
     });
     applyEnvK();
     refreshShadows();
@@ -1333,15 +1341,17 @@ export async function renderHall(view) {
   function goTo(to, yaw1, p1, ms = 900, done) { anim = { from: pos.clone(), to, yaw0: yaw, yaw1: angDiff(yaw, yaw1), p0: pitch, p1, t0: performance.now(), ms, done }; requestRender(); }
   const setNav = on => { $('.hall-bar', view).classList.toggle('compact', on); $$('.hall-nav', view).forEach(x => { x.hidden = !on; }); $('#hall-climb', view).hidden = !on; if (!on) { const cb = $('#hall-climb', view); cb.textContent = '🪜 Çık'; } };
   let curView = 'lib';
+  const ZG = zoneGraph(ROOMW, DOOR);
   function goView(k) {
     const vv = V[k]; if (!vv) return;
     curView = k;
-    const inG = pos.x < -ROOMW / 2, toG = k === 'garden';
-    if (inG !== toG) {
-      // kapıdan geç: önce kapının önüne, sonra öbür yana
-      const a = new T.Vector3(inG ? -ROOMW / 2 - 0.8 : -ROOMW / 2 + 0.8, 1.6, DOOR.z), b = new T.Vector3(inG ? -ROOMW / 2 + 0.7 : -ROOMW / 2 - 0.9, 1.6, DOOR.z);
-      const through = inG ? 0.5 * Math.PI : -0.5 * Math.PI;
-      goTo(a, through, 0, 650, () => goTo(b, through, 0, 600, () => goTo(new T.Vector3(...vv.p), vv.yaw, vv.pitch, 800)));
+    const path = ZG.route(ZG.zoneOf(pos), ZG.zoneOf({ x: vv.p[0], z: vv.p[2] }));
+    if (path.length) {
+      // kapılardan geç: her kapıda önce bu yanına, sonra öbür yanına
+      const pts = [];
+      for (const [a, b] of path) { const dir = Math.atan2(b[0] - a[0], -(b[1] - a[1])); pts.push([new T.Vector3(a[0], 1.6, a[1]), dir], [new T.Vector3(b[0], 1.6, b[1]), dir]); }
+      const next = i => { if (i >= pts.length) return goTo(new T.Vector3(...vv.p), vv.yaw, vv.pitch, 800); goTo(pts[i][0], pts[i][1], 0, i % 2 ? 550 : 650, () => next(i + 1)); };
+      next(0);
     } else goTo(new T.Vector3(...vv.p), vv.yaw, vv.pitch, 1100);
     atBay = -1; onLadder = false; setNav(false);
     $$('[data-view]', view).forEach(b => b.classList.toggle('on', b.dataset.view === k));
@@ -1387,6 +1397,7 @@ export async function renderHall(view) {
 
   function walkToBay(i) {
     const b = bays[i]; if (!b) return;
+    if (ZG.zoneOf(pos) !== 'study') { goView('lib'); return; }
     const nrm = new T.Vector3(0, 0, 1).applyQuaternion(b.group.quaternion);
     const to = b.group.position.clone().addScaledVector(nrm, 1.85); to.y = 1.62;
     goTo(to, Math.atan2(-nrm.x, nrm.z), 0.16, 1000);
