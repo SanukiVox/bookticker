@@ -1,7 +1,7 @@
 // 🏛 3D Kütüphane: ahşap dolaplar, raflarda kitap sırtları; dokununca kitap raftan çıkıp kapağını gösterir.
 import { state, displayTitle, statusInfo, genreColor, colorFor } from '../store.js';
 import { esc, enc, $, $$, coverKeyOf, coverUrlOf, fmtScore } from '../ui.js';
-import { fileSummary, progressOf } from '../files.js';
+import { fileSummary, fileWhere, progressOf } from '../files.js';
 
 const MODES = { genre: 'Tür', author: 'Yazar', status: 'Durum' };
 const LS_MODE = 'shelf.mode', LS_COL = 'shelf.colors.v1';
@@ -222,6 +222,12 @@ export function openBookPopup(b, { color, onClose, onRead } = {}) {
   const pct = b.status === 'Okunuyor' ? progressOf(b) : null;
   const fs = fileSummary(b);
   const stars = n => (n ? `★ ${fmtScore(n)}` : '');
+  // Okuma düğmeleri: bu cihazdaki her dosya için (Türkçe / orijinal ayrı)
+  const local = [1, 2].filter(sl => (sl === 1 ? b.file : b.file2) && fileWhere(b, sl) === 'local');
+  const hrefOf = sl => { const q = [sl === 2 ? 'f=2' : '', onRead ? 'room=1' : ''].filter(Boolean).join('&'); return `#/read/${enc(b.id)}${q ? `?${q}` : ''}`; };
+  const labelOf = sl => { const l = (sl === 1 ? b.file : b.file2)?.lang; return local.length < 2 ? '📖 Oku' : l === 'tr' ? '📖 Türkçe oku' : l === 'orig' ? '📖 Orijinal oku' : `📖 Oku (${sl}. dosya)`; };
+  const readBtns = local.length ? `<div class="btn-row" style="margin-bottom:8px">${local.map(sl => `<a class="btn" data-read href="${hrefOf(sl)}">${labelOf(sl)}</a>`).join('')}</div>` : '';
+  void fs;
   const ov = document.createElement('div');
   ov.className = 'shelf-pop';
   ov.innerHTML = `<div class="pop-stage">
@@ -240,7 +246,8 @@ export function openBookPopup(b, { color, onClose, onRead } = {}) {
       <div class="pc-chips"><span>${st.emoji} ${esc(st.name)}</span>${b.translation === 'Var' ? '<span>🇹🇷 Türkçesi var</span>' : ''}${b.goodreads ? `<span>${stars(b.goodreads)}</span>` : ''}${b.spicy != null && b.spicy !== '' ? `<span>🌶 ${fmtScore(b.spicy)}</span>` : ''}${b.myRating ? `<span>Benim: ${fmtScore(b.myRating)}</span>` : ''}</div>
       ${pct != null ? `<div class="progress" style="height:6px;margin:8px 0"><span style="width:${pct}%"></span></div>` : ''}
       ${b.review || b.summary ? `<p class="pc-r">${esc(b.review || b.summary)}</p>` : ''}
-      <div class="btn-row"><a class="btn primary" href="#/book/${enc(b.id)}">Kitaba git</a>${fs && fs.where === 'local' ? `<a class="btn" data-read href="#/read/${enc(b.id)}${onRead ? '?room=1' : ''}">📖 Oku</a>` : ''}<button class="btn" data-x>Rafa koy</button></div>
+      ${readBtns}
+      <div class="btn-row"><a class="btn primary" href="#/book/${enc(b.id)}">Kitaba git</a><button class="btn" data-x>Rafa koy</button></div>
     </div>`;
   document.body.appendChild(ov);
   if (k) coverUrlOf(k).then(u => { if (u) $('.front', ov).style.backgroundImage = `url("${u}")`; }).catch(() => {});
@@ -263,6 +270,6 @@ export function openBookPopup(b, { color, onClose, onRead } = {}) {
     setTimeout(() => ov.remove(), 380);
   };
   ov.addEventListener('click', e => { if (e.target === ov || e.target.closest('[data-x]')) close(); });
-  $('a[data-read]', ov)?.addEventListener('click', () => { try { onRead?.(); } catch { /* yok */ } });
+  $$('a[data-read]', ov).forEach(a => a.addEventListener('click', () => { try { onRead?.(); } catch { /* yok */ } }));
   $$('a', ov).forEach(a => a.addEventListener('click', () => setTimeout(() => ov.remove(), 50)));
 }
