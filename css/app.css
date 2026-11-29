@@ -880,3 +880,28 @@ body.shelf-mode #view { padding: 0; max-width: none; }
 .reader.room[data-atmos="fire"] .r-roombg::after { animation: fireFlicker 2.8s ease-in-out infinite alternate; }
 @keyframes fireFlicker { 0% { opacity: 1; } 30% { opacity: .82; } 55% { opacity: .95; } 80% { opacity: .78; } 100% { opacity: .9; } }
 @media (prefers-reduced-motion: reduce) { .reader.room[data-atmos="fire"] .r-roombg::after { animation: none; } }
+
+/* 🎵 Okuma sesleri */
+.amb-top { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.amb-play { min-width: 120px; }
+.amb-master { display: flex; align-items: center; gap: 8px; flex: 1; font-size: 18px; }
+.amb-vol { flex: 1; width: 100%; accent-color: var(--accent, #7b3f61); }
+.amb-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.amb-tile { border: 1px solid var(--line); border-radius: 14px; padding: 8px 8px 6px; background: var(--surface); transition: background .2s, border-color .2s; }
+.amb-tile button { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; border: 0; background: none; color: var(--text); font: inherit; font-size: 12.5px; padding: 2px 0 4px; }
+.amb-tile button span { font-size: 26px; filter: grayscale(.7); opacity: .65; transition: filter .2s, opacity .2s; }
+.amb-tile .amb-vol { visibility: hidden; height: 18px; }
+.amb-tile.on { border-color: var(--accent, #7b3f61); background: color-mix(in srgb, var(--accent, #7b3f61) 10%, var(--surface)); }
+.amb-tile.on button span { filter: none; opacity: 1; }
+.amb-tile.on .amb-vol { visibility: visible; }
+.amb-mine { margin-top: 10px; display: flex; flex-direction: column; gap: 4px; }
+.amb-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; }
+.amb-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.amb-now { font-size: 14px; font-weight: 600; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.r-amb.on, #hall-amb.on { text-shadow: 0 0 10px #ffd28a; }
+.amb-pill { position: fixed; right: 14px; bottom: calc(86px + env(safe-area-inset-bottom)); z-index: 60; width: 46px; height: 46px; border-radius: 50%; border: 0;
+  background: var(--accent, #7b3f61); color: #fff; font-size: 22px; box-shadow: 0 6px 18px rgba(0,0,0,.25); display: none; animation: ambPulse 2.4s ease-in-out infinite; }
+.amb-pill.show { display: block; }
+@keyframes ambPulse { 50% { transform: scale(1.07); } }
+@media (prefers-reduced-motion: reduce) { .amb-pill { animation: none; } }
+body:has(.sheet-backdrop) .amb-pill { display: none !important; }

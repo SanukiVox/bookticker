@@ -273,6 +273,7 @@ export async function renderHall(view) {
       <a class="icon-btn" href="#/" aria-label="Geri"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></a>
       <b>Çalışma Odası</b>
       <button class="icon-btn" id="hall-gm" aria-label="Görüntü kipi" title="Gerçekçi / Akıcı" style="font-size:17px">${(localStorage.getItem('hall.gmode') || 'real') === 'fast' ? '⚡' : '✨'}</button>
+      <button class="icon-btn" id="hall-amb" aria-label="Okuma sesleri ve müzik" style="font-size:18px">🎵</button>
       <button class="icon-btn" id="hall-snd" aria-label="Ses" style="font-size:18px">${localStorage.getItem('hall.sound') === '0' ? '🔇' : '🔊'}</button>
       <div class="seg mini">${Object.entries(MODES).map(([k, l]) => `<button class="${k === mode ? 'on' : ''}" data-mode="${k}">${l}</button>`).join('')}</div>
     </div>
@@ -1457,6 +1458,7 @@ export async function renderHall(view) {
     toast(gmode === 'fast' ? '⚡ Akıcı: sade ışık, en hızlı' : '✨ Gerçekçi: durunca gölgeli ve ışıklı');
     if (gmode === 'real' && !composer) location.reload(); else { motion = null; setMotion(false); setRes(gmode === 'fast'); requestRender(); }
   });
+  $('#hall-amb', view).addEventListener('click', () => import('../ambience.js').then(AM => AM.openAmbience()));
   $('#hall-snd', view).addEventListener('click', e => {
     const off = localStorage.getItem('hall.sound') !== '0';
     try { localStorage.setItem('hall.sound', off ? '0' : '1'); } catch { /* yok */ }

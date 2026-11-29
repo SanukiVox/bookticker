@@ -111,6 +111,7 @@ export async function renderReader(view, [id], query) {
         ${otherFile ? `<button class="icon-btn" id="r-split" aria-label="İkisini aynı anda göster" title="Orijinal ve çeviri aynı anda" style="font-size:20px">◫</button>` : ''}
         ${otherFile ? `<button class="icon-btn" id="r-swap" aria-label="Diğer dosyaya geç" title="${esc(langLabel(otherFile))} dosyasına geç" style="font-size:12px;font-weight:700;width:auto;padding:0 8px;white-space:nowrap">⇄ ${otherFile.lang === 'tr' ? 'Çeviri' : otherFile.lang === 'orig' ? 'Orijinal' : 'Diğer'}</button>` : ''}
         ${book.audio?.tracks?.length ? '<button class="icon-btn" id="r-audio" aria-label="Sesli kitabı çal/durdur" style="font-size:20px">🎧</button>' : ''}
+        <button class="icon-btn r-amb" id="r-amb" aria-label="Okuma sesleri ve müzik" style="font-size:19px">🎵</button>
         <button class="icon-btn" id="r-ai" aria-label="Yapay zekâya gönder" style="font-size:20px">🤖</button>
         <button class="icon-btn" id="r-toc" aria-label="İçindekiler"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg></button>
         <button class="icon-btn" id="r-bm" aria-label="Yer imi"><svg viewBox="0 0 24 24"><path d="M6 4h12v17l-6-4-6 4z"/></svg></button>
@@ -326,6 +327,15 @@ export async function renderReader(view, [id], query) {
         }));
       },
     });
+  });
+
+  // ---------- Okuma sesleri (ortam sesi / müzik) ----------
+  import('../ambience.js').then(AM => {
+    const b = $('#r-amb', root); if (!b) return;
+    const sync = () => b.classList.toggle('on', AM.isPlaying());
+    b.addEventListener('click', () => AM.openAmbience());
+    const off = AM.onAmb(sync); sync();
+    const obs = new MutationObserver(() => { if (!root.isConnected) { off(); obs.disconnect(); } }); obs.observe(document.body, { childList: true, subtree: true });
   });
 
   // ---------- Görünüm ayarları ----------
