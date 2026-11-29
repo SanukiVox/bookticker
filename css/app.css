@@ -838,7 +838,7 @@ body.shelf-mode #view { padding: 0; max-width: none; }
   filter: blur(3px) brightness(.82) saturate(1.05); }
 .reader.room .r-roombg::after { content: ''; position: absolute; inset: 0;
   background: radial-gradient(90% 70% at 50% 45%, rgba(255,214,150,.12), rgba(20,12,6,.55) 100%); }
-.reader.room .r-stage { z-index: 1; left: 16px; right: 20px; top: calc(var(--safe-top) + 40px); bottom: calc(var(--safe-bottom) + 40px);
+.reader.room .r-stage { z-index: 1; left: 22px; right: 26px; top: calc(var(--safe-top) + 50px); bottom: calc(var(--safe-bottom) + 48px);
   background: var(--rbg); border-radius: 3px 8px 8px 3px; overflow: hidden;
   box-shadow: 1px 1px 0 color-mix(in srgb, var(--rbg) 92%, #000), 2px 2px 0 color-mix(in srgb, var(--rbg) 86%, #6b5038),
     3px 3px 0 color-mix(in srgb, var(--rbg) 92%, #000), 4px 4px 0 color-mix(in srgb, var(--rbg) 80%, #6b5038),
@@ -875,3 +875,8 @@ body.shelf-mode #view { padding: 0; max-width: none; }
 
 .hall-bar.compact [data-view] span { display: none; }
 .hall-bar.compact .hall-btn { padding: 8px 11px; }
+
+/* Şömine: ışık hafifçe titrer */
+.reader.room[data-atmos="fire"] .r-roombg::after { animation: fireFlicker 2.8s ease-in-out infinite alternate; }
+@keyframes fireFlicker { 0% { opacity: 1; } 30% { opacity: .82; } 55% { opacity: .95; } 80% { opacity: .78; } 100% { opacity: .9; } }
+@media (prefers-reduced-motion: reduce) { .reader.room[data-atmos="fire"] .r-roombg::after { animation: none; } }

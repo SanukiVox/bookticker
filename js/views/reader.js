@@ -96,7 +96,9 @@ export async function renderReader(view, [id], query) {
 
   const s = rs();
   // 🛋 Oda modu: arka planda çalışma odası, önde kitap sayfası (salondan "Oku" ya da Aa → Okuma yeri)
-  const roomOn = query.get('room') === '1' || s.bg === 'room';
+  // Okuma arka planı: salondan gelindiyse oda; yoksa ayar (varsayılan: sıcak ışık)
+  const bgKind = query.get('room') === '1' ? 'room' : (s.bg || 'warm');
+  const roomOn = bgKind !== 'plain';
   view.innerHTML = `
     <div class="reader ${book.file.type}${book.file.type === 'epub' && s.flow === 'scroll' ? ' scroll' : ''}${roomOn ? ' room' : ''}" id="reader" data-rtheme="${s.theme}">
       <div class="r-roombg" aria-hidden="true"></div>
@@ -125,15 +127,22 @@ export async function renderReader(view, [id], query) {
     </div>`;
   const root = $('#reader', view);
   const stage = $('#stage', root);
-  async function setRoom(on) {
+  let curBg = null;
+  async function setBg(kind) {
+    const on = kind !== 'plain';
+    const was = root.classList.contains('room');
     root.classList.toggle('room', on);
-    if (on && !root.style.getPropertyValue('--roombg')) {
-      const u = window.__roomBg || (await db.getMeta('roomBg').catch(() => null))?.url;
+    root.dataset.atmos = kind;
+    if (on && kind !== curBg) {
+      let u = null;
+      if (kind === 'room') u = window.__roomBg || (await db.getMeta('roomBg').catch(() => null))?.url;
+      if (!u) u = (await import('../atmos.js')).makeAtmos(kind === 'room' ? 'warm' : kind);
       if (u) root.style.setProperty('--roombg', `url("${u}")`);
     }
-    requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+    curBg = kind;
+    if (was !== on) requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
   }
-  if (roomOn) setRoom(true);
+  if (roomOn) setBg(bgKind);
 
   // ---------- Okuma süresi ----------
   const goalCheck = () => {
@@ -325,7 +334,7 @@ export async function renderReader(view, [id], query) {
     sheet({
       title: 'Görünüm',
       body: `<div class="f-block"><h3>Arka plan</h3><div class="r-themes">${Object.entries(THEMES).map(([k, t]) => `<button data-th="${k}" class="${s.theme === k ? 'on' : ''}" style="background:${t.bg};color:${t.fg}">${t.label}</button>`).join('')}</div></div>
-        <div class="f-block"><h3>Okuma yeri</h3><div class="chip-wrap"><button class="chip ${root.classList.contains('room') ? '' : 'on'}" data-rbg="plain">▢ Düz</button><button class="chip ${root.classList.contains('room') ? 'on' : ''}" data-rbg="room">🛋 Çalışma odası</button></div><p class="small muted" style="margin-top:6px">Oda: arka planda 3D çalışma odan, önde kitap sayfası. Görüntü, salonu en son açtığın andaki ışıkla gelir.</p></div>
+        <div class="f-block"><h3>Okuma yeri</h3><div class="chip-wrap">${[['plain', '▢ Düz'], ['warm', '🕯 Sıcak ışık'], ['fire', '🔥 Şömine'], ['rain', '🌧 Yağmur'], ['room', '🛋 Çalışma odası']].map(([k, l]) => `<button class="chip ${(curBg || 'plain') === k ? 'on' : ''}" data-rbg="${k}">${l}</button>`).join('')}</div></div>
         ${isEpub ? `<div class="f-block"><h3>Yazı boyutu</h3><div class="range-row"><button class="btn" data-fs="-10">A−</button><b id="fs-val" style="flex:1;text-align:center">%${s.fontSize}</b><button class="btn" data-fs="10">A+</button></div></div>
         <div class="f-block"><h3>Okuma düzeni</h3><div class="chip-wrap"><button class="chip ${s.flow !== 'scroll' ? 'on' : ''}" data-flow="paged">📖 Sayfa sayfa</button><button class="chip ${s.flow === 'scroll' ? 'on' : ''}" data-flow="scroll">📜 Kaydırarak oku</button></div><p class="small muted" style="margin-top:6px">Sayfa çevrilemiyorsa "Kaydırarak oku"yu seç: metin web sayfası gibi parmakla aşağı kaydırılır.</p></div>
         ${s.flow !== 'scroll' ? `<div class="f-block"><h3>Sayfa çevirme</h3><div class="chip-wrap"><button class="chip ${(s.pageTurn || 'curl') === 'curl' ? 'on' : ''}" data-pturn="curl">📜 Yaprak döner</button><button class="chip ${s.pageTurn === 'slide' ? 'on' : ''}" data-pturn="slide">➡️ Anında</button></div></div>` : ''}
@@ -342,7 +351,7 @@ export async function renderReader(view, [id], query) {
         $$('[data-rbg]', el).forEach(b => b.addEventListener('click', () => {
           s.bg = b.dataset.rbg; saveSettings();
           $$('[data-rbg]', el).forEach(x => x.classList.toggle('on', x === b));
-          setRoom(s.bg === 'room');
+          setBg(s.bg);
         }));
         $$('[data-th]', el).forEach(b => b.addEventListener('click', () => {
           s.theme = b.dataset.th; root.dataset.rtheme = s.theme; ctrl.applyStyle();
@@ -543,7 +552,7 @@ async function openEpub(stage, blob, book, { onLocation, onTap, start, onStuck }
     });
     rendition.themes.select(s.theme);
     rendition.themes.fontSize(`${s.fontSize}%`);
-    if (FONTS[s.font][1]) rendition.themes.override('font-family', FONTS[s.font][1], true);
+    if (FONTS[s.font]?.[1]) rendition.themes.override('font-family', FONTS[s.font]?.[1], true);
     else rendition.themes.removeOverride('font-family');
     // Satır aralığı: paragraflara (başlıklar kitabın kendi aralığında kalır)
     const lh = s.lineHeight && s.lineHeight !== 'pub' ? s.lineHeight : null;
