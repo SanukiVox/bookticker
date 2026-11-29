@@ -306,6 +306,7 @@ export async function renderReader(view, [id], query) {
         ${typoBlocks(s)}`
         : `<div class="f-block"><h3>Okuma düzeni</h3><div class="chip-wrap"><button class="chip ${(s.pdfFlow || 'paged') === 'paged' ? 'on' : ''}" data-pflow="paged">📖 Sayfa sayfa</button><button class="chip ${s.pdfFlow === 'scroll' ? 'on' : ''}" data-pflow="scroll">📜 Kaydırarak</button></div></div>
         <div class="f-block"><h3>Yakınlaştırma</h3><div class="chip-wrap">${[1, 1.25, 1.5, 2].map(z => `<button class="chip ${s.pdfZoom === z ? 'on' : ''}" data-zoom="${z}">%${z * 100}</button>`).join('')}</div></div>
+        ${(s.pdfFlow || 'paged') === 'paged' ? `<div class="f-block"><h3>Sayfa çevirme</h3><div class="chip-wrap"><button class="chip ${(s.pageTurn || 'curl') === 'curl' ? 'on' : ''}" data-pturn="curl">📜 Kıvrılarak</button><button class="chip ${s.pageTurn === 'slide' ? 'on' : ''}" data-pturn="slide">➡️ Kayarak</button></div></div>` : ''}
         ${(s.pdfFlow || 'paged') === 'paged' ? spreadBlock(s) : ''}
         ${pdfInfoBlock(ctrl)}
         <div class="f-block"><h3>Sayfaya git</h3><div class="range-row"><input id="goto-p" type="number" inputmode="numeric" min="1" max="${ctrl.rangeMax()}" placeholder="1–${ctrl.rangeMax()}" style="flex:1;height:44px;border-radius:10px;border:1px solid var(--line);padding:0 12px;background:var(--surface)"><button class="btn primary" id="goto-go">Git</button></div></div>`}`,
@@ -323,6 +324,7 @@ export async function renderReader(view, [id], query) {
           s.font = b.dataset.ff; $$('[data-ff]', el).forEach(x => x.classList.toggle('on', x === b)); ctrl.applyStyle(); saveSettings();
         }));
         $$('[data-flow]', el).forEach(b => b.addEventListener('click', () => { close(); switchFlow(b.dataset.flow); }));
+        $$('[data-pturn]', el).forEach(b => b.addEventListener('click', () => { rs().pageTurn = b.dataset.pturn; $$('[data-pturn]', el).forEach(x => x.classList.toggle('on', x === b)); saveSettings(); }));
         $$('[data-pflow]', el).forEach(b => b.addEventListener('click', () => {
           close();
           if ((rs().pdfFlow || 'paged') === b.dataset.pflow) return;
@@ -1118,6 +1120,7 @@ async function openPdfPaged(stage, doc, pages, { onLocation, onTap, start, onAct
   stage.innerHTML = '<div class="pdf-sheet"></div><div class="pdf-pgnum"></div>';
   const sheet = stage.firstElementChild, pgnum = stage.lastElementChild;
   const cache = new Map(); // n → Promise<canvas>
+  const ready = new Map(); // n → çizilmiş canvas (sayfa çevirme efekti için)
   let current = Math.max(1, Math.min(pages, Number(start) || 1)), sizeKey = '';
   const zoom = () => rs().pdfZoom || 1;
 
@@ -1126,7 +1129,7 @@ async function openPdfPaged(stage, doc, pages, { onLocation, onTap, start, onAct
   const leftOf = n => (n <= 1 ? 1 : n % 2 === 0 ? n : n - 1);
   function draw(n) {
     const key = `${stage.clientWidth}x${stage.clientHeight}@${zoom()}${spread() ? 's' : ''}`;
-    if (key !== sizeKey) { cache.clear(); sizeKey = key; }
+    if (key !== sizeKey) { cache.clear(); ready.clear(); sizeKey = key; }
     if (!cache.has(n)) {
       cache.set(n, (async () => {
         const page = await doc.getPage(n);
@@ -1142,10 +1145,12 @@ async function openPdfPaged(stage, doc, pages, { onLocation, onTap, start, onAct
         c.style.width = `${Math.floor(vp1.width * fit)}px`; c.style.height = `${Math.floor(vp1.height * fit)}px`;
         const task = await paint(page, c, vp);
         if (task) await task.promise;
+        if (cache.get(n) === me) ready.set(n, c);
         return c;
       })());
+      const me = cache.get(n);
       // Bellek: yakındaki sayfalar dışındakileri bırak
-      for (const k of [...cache.keys()]) if (Math.abs(k - n) > 2 && Math.abs(k - current) > 2) cache.delete(k);
+      for (const k of [...cache.keys()]) if (Math.abs(k - n) > 2 && Math.abs(k - current) > 2) { cache.delete(k); ready.delete(k); }
     }
     return cache.get(n);
   }
@@ -1176,20 +1181,71 @@ async function openPdfPaged(stage, doc, pages, { onLocation, onTap, start, onAct
   const next = () => { onActivity?.(); const to = current + step(); if (to <= pages) show(to, 1); };
   const prev = () => { onActivity?.(); if (current > 1) show(spread() ? leftOf(current - 1) : current - 1, -1); };
 
-  // Dokunma: yakınlaştırılmışsa kaydırma sayfanın içinde gezinir; değilse yana kaydırmak sayfa çevirir
-  let t0 = null, swiped = false;
-  stage.addEventListener('touchstart', e => { if (e.touches.length !== 1) { t0 = null; return; } const t = e.touches[0]; t0 = { x: t.clientX, y: t.clientY }; swiped = false; }, { passive: true });
+  // ---------- Sayfa çevirme efekti (köşeden kıvrılma) ----------
+  const curlOn = () => (rs().pageTurn || 'curl') === 'curl' && !spread() && zoom() === 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let curl = null, busy = false;
+  async function beginCurl(dir, cornerY) {
+    const target = current + dir;
+    if (busy || target < 1 || target > pages) return null;
+    const cur = ready.get(current), other = ready.get(target);
+    const shown = sheet.querySelector('canvas');
+    if (!cur || !other || !shown) return null;
+    const rect = shown.getBoundingClientRect();
+    const { createCurl } = await import('../pagecurl.js');
+    busy = true;
+    const c = createCurl({ top: dir > 0 ? cur : other, bottom: dir > 0 ? other : cur, rect, mode: dir > 0 ? 'fwd' : 'back', cornerY: cornerY == null ? rect.height * 0.92 : Math.max(0, Math.min(rect.height, cornerY - rect.top)) > rect.height / 2 ? rect.height : 0, host: stage });
+    c.dir = dir; c.target = target;
+    shown.style.visibility = 'hidden';
+    return c;
+  }
+  async function endCurl(c, complete) {
+    await c.finish(complete);
+    if (complete) { onActivity?.(); await show(c.target); }
+    const shown = sheet.querySelector('canvas'); if (shown) shown.style.visibility = '';
+    c.destroy(); busy = false;
+  }
+  async function autoTurn(dir) {
+    if (!curlOn()) return dir > 0 ? next() : prev();
+    const c = await beginCurl(dir, null);
+    if (!c) return dir > 0 ? next() : prev();
+    await c.auto();
+    onActivity?.(); await show(c.target);
+    const shown = sheet.querySelector('canvas'); if (shown) shown.style.visibility = '';
+    c.destroy(); busy = false;
+  }
+
+  // Dokunma: yakınlaştırılmışsa kaydırma sayfanın içinde gezinir; değilse sürüklemek sayfayı çevirir
+  let t0 = null, swiped = false, starting = false;
+  stage.addEventListener('touchstart', e => { if (e.touches.length !== 1 || busy) { t0 = null; return; } const t = e.touches[0]; t0 = { x: t.clientX, y: t.clientY, at: performance.now() }; swiped = false; }, { passive: true });
+  stage.addEventListener('touchmove', e => {
+    if (!t0 || zoom() > 1) return;
+    const t = e.touches[0], dx = t.clientX - t0.x, dy = t.clientY - t0.y;
+    if (curl) { e.preventDefault(); curl.move(dx, dy); return; }
+    if (!curlOn() || starting || Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy)) return;
+    e.preventDefault();
+    starting = true;
+    beginCurl(dx < 0 ? 1 : -1, t0.y).then(c => { starting = false; if (c && t0) { curl = c; curl.move(dx, dy); } else if (c) { c.destroy(); busy = false; } });
+  }, { passive: false });
   stage.addEventListener('touchend', e => {
     if (!t0) return;
-    const t = e.changedTouches[0], dx = t.clientX - t0.x, dy = t.clientY - t0.y;
+    const t = e.changedTouches[0], dx = t.clientX - t0.x, dy = t.clientY - t0.y, dt = performance.now() - t0.at;
     t0 = null;
-    if (zoom() > 1) return;
+    if (curl) {
+      const c = curl; curl = null; swiped = true;
+      const fast = dt < 300 && Math.abs(dx) > 30;
+      const complete = c.dir > 0 ? (c.progress() > 0.3 || (fast && dx < 0)) : (c.progress() < 0.7 || (fast && dx > 0));
+      endCurl(c, complete);
+      return;
+    }
+    if (zoom() > 1 || starting) return;
     if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) { swiped = true; dx < 0 ? next() : prev(); }
   });
+  stage.addEventListener('touchcancel', () => { t0 = null; if (curl) { const c = curl; curl = null; endCurl(c, false); } });
   stage.addEventListener('click', e => {
     if (swiped) { swiped = false; return; }
+    if (busy) return;
     const r = stage.getBoundingClientRect(), x = (e.clientX - r.left) / r.width;
-    if (x < 0.3) prev(); else if (x > 0.7) next(); else onTap?.();
+    if (x < 0.3) autoTurn(-1); else if (x > 0.7) autoTurn(1); else onTap?.();
   });
   let wheelAt = 0;
   stage.addEventListener('wheel', e => {
@@ -1204,7 +1260,7 @@ async function openPdfPaged(stage, doc, pages, { onLocation, onTap, start, onAct
   await show(current);
   let outline = null;
   return {
-    next, prev,
+    next: () => autoTurn(1), prev: () => autoTurn(-1),
     goto: loc => show(loc),
     gotoToc: t => show(t.page),
     toc: async () => (outline ||= await pdfOutline(doc)),
@@ -1213,7 +1269,7 @@ async function openPdfPaged(stage, doc, pages, { onLocation, onTap, start, onAct
     previewLabel: v => `Sayfa ${v} / ${pages}`,
     gotoRange: async v => show(v),
     isBookmarked: bms => bms.find(b => Number(b.loc) === current) || null,
-    applyStyle: () => { cache.clear(); sizeKey = ''; show(current); },
-    destroy: () => { window.removeEventListener('resize', onResize); cache.clear(); doc.destroy(); },
+    applyStyle: () => { cache.clear(); ready.clear(); sizeKey = ''; show(current); },
+    destroy: () => { window.removeEventListener('resize', onResize); cache.clear(); ready.clear(); doc.destroy(); },
   };
 }
