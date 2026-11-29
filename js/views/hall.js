@@ -492,6 +492,69 @@ export async function renderHall(view) {
     box(0.14, 0.34, 0.36, M.pillow1, sx0 + 0.32, 0.7, 3.6, sofa).rotation.z = 0.2;
     box(0.14, 0.34, 0.36, M.pillow2, sx0 + 0.32, 0.7, 2.0, sofa).rotation.z = 0.25;
     g.add(sofa);
+    // ---- süs paravanı: kitaplık kolunun bittiği yerden L koltuğun ucuna kadar; çıtalı, rafçıklı, sarmaşıklı ----
+    {
+      const pv = new T.Group();
+      const z0 = -L + CD + NA * BAYW + 0.22, x0 = -W / 2 + 0.06, x1 = -0.45, len = x1 - x0, cx = (x0 + x1) / 2, H = 1.8;
+      pv.position.set(cx, 0, z0);
+      // ayaklar ve kirişler
+      for (const sx of [-1, 1]) box(0.05, H, 0.05, M.wood, sx * (len / 2 - 0.025), H / 2, 0, pv);
+      box(len, 0.05, 0.06, M.wood, 0, H - 0.025, 0, pv);
+      box(len, 0.06, 0.08, M.wood, 0, 0.03, 0, pv);
+      // ince dikey çıtalar (arası açık)
+      const slatN = Math.floor(len / 0.11);
+      const slats = new T.InstancedMesh(keep(new T.BoxGeometry(0.022, H - 0.1, 0.022)), M.wood, slatN);
+      const m4 = new T.Matrix4();
+      for (let i = 0; i < slatN; i++) { m4.makeTranslation(-len / 2 + 0.08 + i * ((len - 0.16) / (slatN - 1)), H / 2, 0); slats.setMatrixAt(i, m4); }
+      pv.add(slats);
+      // iki küçük raf ve biblolar
+      const deco = [];
+      for (const [y, fromX, toX] of [[0.78, -len / 2 + 0.1, -0.05], [1.32, 0.1, len / 2 - 0.1]]) {
+        const w = toX - fromX;
+        box(w, 0.025, 0.2, M.shelf, (fromX + toX) / 2, y, 0.02, pv);
+        deco.push({ y, fromX, toX });
+      }
+      const vaseM = keep(new T.MeshStandardMaterial({ color: '#e8e0d2', roughness: 0.25 })), vaseM2 = keep(new T.MeshStandardMaterial({ color: '#9fb5a0', roughness: 0.35 }));
+      const d0 = deco[0], d1 = deco[1];
+      cyl(0.035, 0.05, 0.2, vaseM, d0.fromX + 0.12, d0.y + 0.11, 0.02, pv, 16);
+      cyl(0.05, 0.035, 0.13, vaseM2, d0.fromX + 0.3, d0.y + 0.08, 0.03, pv, 16);
+      box(0.16, 0.025, 0.12, keep(new T.MeshStandardMaterial({ color: '#8b2e2e' })), d0.toX - 0.15, d0.y + 0.025, 0.02, pv);
+      box(0.15, 0.025, 0.11, keep(new T.MeshStandardMaterial({ color: '#2f4d6b' })), d0.toX - 0.15, d0.y + 0.05, 0.02, pv).rotation.y = 0.2;
+      const sph = new T.Mesh(keep(new T.SphereGeometry(0.055, 18, 12)), M.brass); sph.position.set(d1.fromX + 0.15, d1.y + 0.07, 0.02); pv.add(sph);
+      cyl(0.03, 0.03, 0.12, M.white, d1.fromX + 0.35, d1.y + 0.07, 0.02, pv, 14);
+      const pot = cyl(0.06, 0.045, 0.09, M.pot, d1.toX - 0.12, d1.y + 0.055, 0.02, pv, 14); void pot;
+      // sarmaşık: çıtalara dolanan ve üst kirişten sarkan yapraklar
+      const leafGeo = keep(new T.CircleGeometry(0.028, 6)); leafGeo.scale(1, 1.4, 1);
+      const leafM = keep(new T.MeshStandardMaterial({ color: '#ffffff', roughness: 0.6, side: T.DoubleSide }));
+      const leaves = [];
+      let sd = 11; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+      const greens = ['#4f7d45', '#5f8f4f', '#3f6b3a', '#6f9a58'];
+      // dolanan iplikler: bir uçtan diğerine dalgalanarak, çıtaların önünden arkasına
+      for (let k = 0; k < 3; k++) {
+        const yb = 0.25 + k * 0.5;
+        for (let t = 0; t < 1; t += 0.012) {
+          const x = -len / 2 + 0.05 + t * (len - 0.1), y = yb + Math.sin(t * 9 + k) * 0.18 + t * 0.25, z = Math.cos(t * 26 + k) * 0.035;
+          if (y > H - 0.05) continue;
+          leaves.push([x + (rnd() - 0.5) * 0.04, y + (rnd() - 0.5) * 0.05, z, rnd()]);
+        }
+      }
+      // üst kirişten sarkan dallar
+      for (let j = 0; j < 7; j++) {
+        const x = -len / 2 + 0.15 + j * (len - 0.3) / 6 + (rnd() - 0.5) * 0.1, n = 6 + Math.floor(rnd() * 9);
+        for (let i = 0; i < n; i++) leaves.push([x + Math.sin(i * 0.9) * 0.03, H - 0.06 - i * 0.045, 0.04 + (rnd() - 0.5) * 0.03, rnd()]);
+      }
+      // ayaktan yükselen sarmaşık
+      for (let i = 0; i < 40; i++) leaves.push([-len / 2 + 0.03 + Math.sin(i * 0.7) * 0.04, 0.1 + i * 0.042, Math.cos(i * 0.7) * 0.04, rnd()]);
+      const iv = new T.InstancedMesh(leafGeo, leafM, leaves.length);
+      const q = new T.Quaternion(), e = new T.Euler(), v = new T.Vector3(), sc = new T.Vector3();
+      leaves.forEach(([x, y, z, r], i) => {
+        e.set((r - 0.5) * 1.2, (r * 7) % 6.28, (r - 0.5) * 2.4); q.setFromEuler(e);
+        const k = 0.75 + r * 0.6; sc.set(k, k, k); v.set(x, y, z);
+        m4.compose(v, q, sc); iv.setMatrixAt(i, m4); iv.setColorAt(i, new T.Color(greens[Math.floor(r * 4) % 4]));
+      });
+      pv.add(iv);
+      g.add(pv);
+    }
     // sehpa
     const table = new T.Group(); table.position.set(-0.6, 0, 2.75);
     box(0.62, 0.05, 1.05, M.wood, 0, 0.42, 0, table);
