@@ -712,8 +712,10 @@ export async function renderHall(view) {
   const angDiff = (a, b) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d; };
   function goTo(to, yaw1, p1, ms = 900, done) { anim = { from: pos.clone(), to, yaw0: yaw, yaw1: angDiff(yaw, yaw1), p0: pitch, p1, t0: performance.now(), ms, done }; requestRender(); }
   const setNav = on => $$('.hall-nav', view).forEach(x => { x.hidden = !on; });
+  let curView = 'lib';
   function goView(k) {
     const vv = V[k]; if (!vv) return;
+    curView = k;
     goTo(new T.Vector3(...vv.p), vv.yaw, vv.pitch, 1100); atBay = -1; setNav(false);
     $$('[data-view]', view).forEach(b => b.classList.toggle('on', b.dataset.view === k));
     sound('step');
@@ -723,7 +725,7 @@ export async function renderHall(view) {
     const nrm = new T.Vector3(0, 0, 1).applyQuaternion(b.group.quaternion);
     const to = b.group.position.clone().addScaledVector(nrm, 1.85); to.y = 1.62;
     goTo(to, Math.atan2(-nrm.x, nrm.z), 0.16, 1000);
-    atBay = i; setNav(true); $$('[data-view]', view).forEach(x => x.classList.remove('on'));
+    atBay = i; curView = null; setNav(true); $$('[data-view]', view).forEach(x => x.classList.remove('on'));
     const lp = ladderPose(i);
     if (lp) ladderAnim = { p0: ladder.position.clone(), p1: lp.p, q0: ladder.quaternion.clone(), q1: lp.q, t0: performance.now() + 150, ms: 1100 };
     sound('step');
@@ -868,10 +870,25 @@ export async function renderHall(view) {
   resize();
   $('#hall-load', view)?.remove();
   setTimeout(() => { if (view.isConnected) snapRoom(); }, 2500); // normal okuyucuda da "Oda" arka planı için
-  $$('[data-view]', view).forEach(b => b.classList.toggle('on', b.dataset.view === 'lib'));
+  // Okuyucudan (ya da başka ekrandan) dönünce kalınan yerden devam: masa, koltuk ya da raf önü
+  let saved = null;
+  try { saved = window.__hallCam || JSON.parse(sessionStorage.getItem('hall.cam') || 'null'); } catch { saved = null; }
+  if (saved && Date.now() - (saved.at || 0) < 6 * 3600e3) {
+    pos.set(...saved.p); yaw = saved.yaw; pitch = saved.pitch; curView = saved.view ?? null;
+    if (saved.atBay >= 0 && bays[saved.atBay]) {
+      atBay = saved.atBay; setNav(true);
+      const lp = ladderPose(atBay); if (lp) { ladder.position.copy(lp.p); ladder.quaternion.copy(lp.q); }
+    }
+    $('#hall-hint', view)?.classList.add('gone');
+  }
+  $$('[data-view]', view).forEach(b => b.classList.toggle('on', b.dataset.view === curView));
   requestRender();
 
   return () => {
+    try {
+      const st = { p: [pos.x, pos.y, pos.z], yaw, pitch, atBay, view: curView, at: Date.now() };
+      window.__hallCam = st; sessionStorage.setItem('hall.cam', JSON.stringify(st));
+    } catch { /* yok */ }
     document.querySelectorAll('.shelf-pop').forEach(x => x.remove());
     colorAbort = true;
     cancelAnimationFrame(raf);
