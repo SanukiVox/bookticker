@@ -27,6 +27,8 @@ const FONTS = {
   serif: ['Serif', 'Georgia, "Iowan Old Style", "Times New Roman", serif'],
   sans: ['Sans', '-apple-system, "Helvetica Neue", Arial, sans-serif'],
 };
+// Sayfa çevirme efekti: açıkça seçildiyse her zaman; seçilmediyse cihazın "Hareketi azalt" ayarına uyar
+const wantCurl = () => { const p = rs().pageTurn; return p ? p === 'curl' : !matchMedia('(prefers-reduced-motion: reduce)').matches; };
 const rs = () => (state.settings.reader ||= { theme: 'light', fontSize: 100, font: 'publisher', pdfZoom: 1 });
 // Yatay tablette iki sayfa yan yana: ayar 'auto' (varsayılan) ya da 'off'. Ekran yatay ve tablet boyutundaysa açılır.
 const spreadOn = () => (rs().spread || 'auto') !== 'off' && window.innerWidth > window.innerHeight && window.innerWidth >= 900 && window.innerHeight >= 560;
@@ -584,7 +586,7 @@ async function openEpub(stage, blob, book, { onLocation, onTap, start, onStuck }
   let turning = false, stuck = 0;
   const within = (p, ms) => Promise.race([p, new Promise(res => setTimeout(res, ms))]);
   // ---- Sayfa çevirme efekti: görünen sayfanın kopyası sırttan 3D döner ----
-  const flipOn = () => !scroll && (rs().pageTurn || 'curl') === 'curl' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const flipOn = () => !scroll && wantCurl();
   function capture() {
     const src = stage.querySelector('iframe'), cont = stage.querySelector('.epub-container') || stage;
     const doc = src?.contentDocument;
@@ -1402,7 +1404,7 @@ async function openPdfPaged(stage, doc, pages, { onLocation, onTap, start, onAct
   const prev = () => { onActivity?.(); if (current > 1) show(spread() ? leftOf(current - 1) : current - 1, -1); };
 
   // ---------- Sayfa çevirme efekti (köşeden kıvrılma) ----------
-  const curlOn = () => (rs().pageTurn || 'curl') === 'curl' && !spread() && zoom() === 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const curlOn = () => wantCurl() && !spread() && zoom() === 1;
   let curl = null, busy = false;
   async function beginCurl(dir, cornerY) {
     const target = current + dir;
