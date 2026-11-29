@@ -393,14 +393,29 @@ export async function renderHall(view) {
 
   let world = null, bays = [], pick = [], frontMeshes = [], bodyMesh = null, bookIndex = [], ladder = null;
 
+  const CAB = 2; // alttaki iki raf yüksekliği kapaklı dolap
+  const KNOB = keep(new T.SphereGeometry(0.016, 12, 8));
   function buildBay(f, i) {
     const g = new T.Group();
     g.position.set(f.x, 0, f.z); g.rotation.y = f.rotY;
     const CHH = BASE + ROWS * ROWH + 0.03;
     box(BAYW - 0.02, CHH, 0.02, M.back, 0, CHH / 2, -CD / 2 + 0.012, g);
     for (const sx of [-1, 1]) box(0.03, CHH, CD, M.wood, sx * (BAYW / 2 - 0.015), CHH / 2, 0, g);
-    for (let r = 0; r <= ROWS; r++) box(BAYW - 0.06, 0.025, CD, M.shelf, 0, BASE + r * ROWH, 0, g);
+    for (let r = CAB; r <= ROWS; r++) box(BAYW - 0.06, 0.025, CD, M.shelf, 0, BASE + r * ROWH, 0, g);
     box(BAYW, BASE, CD + 0.02, M.dark, 0, BASE / 2, 0.01, g);
+    // alt kısım: kapaklı dolap (çerçeveli iki kapak, pirinç kulp) ve üstünde tezgâh
+    {
+      const ch = CAB * ROWH, cy = BASE + ch / 2, dw = (BAYW - 0.07) / 2, dh = ch - 0.03, fz = CD / 2 + 0.005;
+      for (const sx of [-1, 1]) {
+        const x = sx * (dw / 2 + 0.006);
+        box(dw, dh, 0.02, M.wood, x, cy, fz, g);
+        const tw = 0.045, tz = fz + 0.014;
+        for (const sy of [-1, 1]) box(dw, tw, 0.012, M.shelf, x, cy + sy * (dh / 2 - tw / 2), tz, g);
+        for (const s2 of [-1, 1]) box(tw, dh - 2 * tw, 0.012, M.shelf, x + s2 * (dw / 2 - tw / 2), cy, tz, g);
+        const kn = new T.Mesh(KNOB, M.brass); kn.position.set(-sx * 0.035, cy + 0.02, fz + 0.028); g.add(kn);
+      }
+      box(BAYW + 0.004, 0.025, CD + 0.08, M.shelf, 0, BASE + ch, 0.03, g);
+    }
     box(BAYW + 0.004, CEIL - CHH, CD + 0.04, M.wood, 0, CHH + (CEIL - CHH) / 2, 0.01, g); // tavana kadar korniş
     g.updateMatrixWorld(true);
     g.traverse(o => { o.userData.bay = i; if (o.isMesh) pick.push(o); });
@@ -883,7 +898,7 @@ export async function renderHall(view) {
     // Kitaplar → yuvalar (bölme × raf), her türe kitap sayısıyla orantılı yuva
     const gs = groups(mode);
     const slots = [];
-    bays.forEach((b, bi) => { for (let r = ROWS - 1; r >= 0; r--) slots.push({ bi, r }); });
+    bays.forEach((b, bi) => { for (let r = ROWS - 1; r >= CAB; r--) slots.push({ bi, r }); });
     const S = slots.length, total = gs.reduce((a, g) => a + g.books.length, 0) || 1;
     const dims = b => { const sk = seriesKey(b), h = hash(b.id), hs = sk ? hash(sk) : h; return { w: 0.02 + (h % 15) * 0.0013, ht: 0.2 + ((hs >> 5) % 13) * 0.0042, d: 0.15 + ((h >> 11) % 4) * 0.012 }; };
     const need = gs.map(g => Math.max(1, Math.ceil(g.books.reduce((a, b) => a + dims(b).w + 0.004, 0.05) / (SLOTW - 0.06))));
