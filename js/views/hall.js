@@ -1,5 +1,5 @@
-// 🏛 3D Okuma Salonu (three.js): yuvarlak salon, duvarlar boyunca dolaplar, raflarda gerçek 3D kitaplar.
-// Kaydırarak etrafa bakılır; dolaba dokununca ona yürünür; kitaba dokununca raftan çıkar ve bilgi kartı açılır.
+// 🏛 3D Çalışma Odası (three.js): U biçiminde tavana kadar kitaplık, ortada çalışma masası, diğer yarıda oturma köşesi.
+// Kaydırarak etrafa bakılır; rafa dokununca ona yürünür; kitaba dokununca raftan çıkar ve bilgi kartı açılır.
 import { state, displayTitle, genreColor, colorFor } from '../store.js';
 import { $, $$, coverUrlOf, coverKeyOf } from '../ui.js';
 import { groups, buildLeads, seriesKey, colorKey, hash, lastName, colors, saveColors, dominantColor, lum, openBookPopup } from './shelf.js';
@@ -7,7 +7,7 @@ import { groups, buildLeads, seriesKey, colorKey, hash, lastName, colors, saveCo
 const MODES = { genre: 'Tür', author: 'Yazar', status: 'Durum' };
 const LS_MODE = 'shelf.mode';
 // Ölçüler (metre)
-const CW = 2.0, CD = 0.34, ROWH = 0.33, ROWS = 7, BASE = 0.14, EYE = 1.5;
+const CD = 0.34, ROWH = 0.33, ROWS = 9, BASE = 0.14;
 const CH = BASE + ROWS * ROWH + 0.03;
 // Atlas: her sırt 32×256 piksel, 2048×2048 dokuda 64×8 = 512 sırt
 const CELLW = 32, CELLH = 256, AT = 2048, PER = (AT / CELLW) * (AT / CELLH);
@@ -159,7 +159,7 @@ function pagesCanvas() {
 }
 // Dolap arka paneli: her rafın altında gölge, raf üstünde karanlık köşe
 function backPanelCanvas() {
-  const H = 1024, c = woodCanvas('#3a2314', 256, H, true, 21);
+  const H = 1024, c = woodCanvas('#2e1b0f', 256, H, true, 21);
   const x = c.getContext('2d');
   const yOf = m => (1 - m / CH) * H;
   for (let r = 0; r < ROWS; r++) {
@@ -217,7 +217,12 @@ function drawSpine(x, cx, cy, b) {
   if (b.status === 'Okunuyor') { x.strokeStyle = 'rgba(255,214,120,.95)'; x.lineWidth = 3; x.strokeRect(cx + 1.5, cy + 1.5, CELLW - 3, CELLH - 3); }
 }
 
-// ---------- Ekran ----------
+// ---------- Ekran: sıcak bir çalışma odası ----------
+// Oda dikdörtgen: z<0 yarısı U biçiminde tavana kadar kitaplık + ortada çalışma masası,
+// z>0 yarısı oturma köşesi (L koltuk, sehpa, halı, TV sağ duvarda, uzak duvarda pencere).
+const ROOMW = 4.2, HALF = 4.2, CEIL = 3.45, BAYW = 0.88, SLOTW = BAYW - 0.05;
+const V = { lib: { p: [0, 1.6, 1.0], yaw: 0, pitch: 0.12 }, desk: { p: [0, 1.18, -2.4], yaw: Math.PI, pitch: -0.08 }, sofa: { p: [-1.5, 1.12, 2.4], yaw: 1.0, pitch: 0.02 }, window: { p: [0.2, 1.6, 1.6], yaw: Math.PI, pitch: 0.04 } };
+
 export async function renderHall(view) {
   let mode = localStorage.getItem(LS_MODE) || 'genre';
   if (!MODES[mode]) mode = 'genre';
@@ -226,13 +231,18 @@ export async function renderHall(view) {
     <canvas id="hall-cv"></canvas>
     <div class="hall-top">
       <a class="icon-btn" href="#/" aria-label="Geri"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></a>
-      <b>Salon</b>
+      <b>Çalışma Odası</b>
       <button class="icon-btn" id="hall-snd" aria-label="Ses" style="font-size:18px">${localStorage.getItem('hall.sound') === '0' ? '🔇' : '🔊'}</button>
       <div class="seg mini">${Object.entries(MODES).map(([k, l]) => `<button class="${k === mode ? 'on' : ''}" data-mode="${k}">${l}</button>`).join('')}</div>
     </div>
-    <div class="hall-hint" id="hall-hint">👆 Kaydırarak etrafına bak · dolaba dokunup yaklaş · kitaba dokun</div>
-    <div class="hall-bar"><button class="hall-btn ghost hall-nav" id="hall-prev" hidden aria-label="Önceki dolap">‹</button><button class="hall-btn" id="hall-home" hidden>⟲ Salonun ortası</button><a class="hall-btn ghost" href="#/shelf">▤ Düz raflar</a><button class="hall-btn ghost hall-nav" id="hall-next" hidden aria-label="Sonraki dolap">›</button></div>
-    <div class="hall-load" id="hall-load">Salon hazırlanıyor…</div>
+    <div class="hall-hint" id="hall-hint">👆 Kaydırarak etrafına bak · rafa dokunup yaklaş · kitaba dokun</div>
+    <div class="hall-bar">
+      <button class="hall-btn ghost hall-nav" id="hall-prev" hidden aria-label="Önceki bölme">‹</button>
+      <button class="hall-btn ghost" data-view="lib">📚 Kitaplık</button><button class="hall-btn ghost" data-view="desk">🪑 Masa</button><button class="hall-btn ghost" data-view="sofa">🛋 Koltuk</button>
+      <button class="hall-btn ghost hall-nav" id="hall-next" hidden aria-label="Sonraki bölme">›</button>
+    </div>
+    <a class="hall-flat" href="#/shelf" aria-label="Düz raflar">▤</a>
+    <div class="hall-load" id="hall-load">Oda hazırlanıyor…</div>
   </div>`;
   try { T = await import('../../vendor/three.module.min.js'); }
   catch { $('#hall-load', view).textContent = '3D motoru yüklenemedi (internet bağlantısını kontrol et).'; return () => document.body.classList.remove('shelf-mode'); }
@@ -240,38 +250,37 @@ export async function renderHall(view) {
   const cv = $('#hall-cv', view);
   let renderer;
   try { renderer = new T.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' }); }
-  catch { $('#hall-load', view).textContent = 'Bu cihaz 3D görüntüyü desteklemiyor. "Düz raflar"ı kullanabilirsin.'; return () => document.body.classList.remove('shelf-mode'); }
+  catch { $('#hall-load', view).textContent = 'Bu cihaz 3D görüntüyü desteklemiyor. "▤" ile düz raflara geçebilirsin.'; return () => document.body.classList.remove('shelf-mode'); }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.toneMapping = T.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.15;
+  renderer.toneMappingExposure = 1.1;
   const scene = new T.Scene();
-  scene.background = new T.Color('#120b07');
-  scene.fog = new T.Fog('#120b07', 9, 26);
-  const camera = new T.PerspectiveCamera(70, 1, 0.05, 60);
+  scene.background = new T.Color('#2a2018');
+  const camera = new T.PerspectiveCamera(72, 1, 0.03, 40);
   const disposables = [];
   const keep = o => { disposables.push(o); return o; };
-
-  // Işıklar
   const phase = dayPhase(), PH = PHASE[phase];
-  scene.add(new T.HemisphereLight('#ffe2b8', '#2a1a10', PH.hemi));
-  scene.add(new T.AmbientLight('#ffdcb0', 0.18));
+  scene.add(new T.HemisphereLight('#fff0dc', '#3a2a1c', PH.hemi * 0.9));
+  scene.add(new T.AmbientLight('#ffe6c8', 0.22));
 
-  let world = null; // mod değişince yeniden kurulan kısım
-  let cases = [], pick = [], frontMeshes = [], bodyMesh = null, bookIndex = [], R = 4;
-  const sharedWood = keep(canvasTex(woodCanvas('#6e4529', 512, 512, true, 3)));
-  const darkWood = keep(canvasTex(woodCanvas('#3e2616', 512, 512, true, 9)));
-  const shelfWood = keep(canvasTex(woodCanvas('#7d5232', 512, 128, false, 5)));
   const M = {
-    wood: keep(new T.MeshLambertMaterial({ map: sharedWood })),
-    dark: keep(new T.MeshLambertMaterial({ map: darkWood })),
-    shelf: keep(new T.MeshLambertMaterial({ map: shelfWood })),
-    brass: keep(new T.MeshLambertMaterial({ color: '#b8924a', emissive: '#2a1a05' })),
-    metal: keep(new T.MeshLambertMaterial({ color: '#9a958c' })),
-    gold: keep(new T.MeshLambertMaterial({ color: '#c9a960', emissive: '#3a2a08' })),
+    wood: keep(new T.MeshLambertMaterial({ map: keep(canvasTex(woodCanvas('#6e4529', 512, 512, true, 3))) })),
+    dark: keep(new T.MeshLambertMaterial({ map: keep(canvasTex(woodCanvas('#3e2616', 512, 512, true, 9))) })),
+    shelf: keep(new T.MeshLambertMaterial({ map: keep(canvasTex(woodCanvas('#7d5232', 512, 128, false, 5))) })),
     back: keep(new T.MeshLambertMaterial({ map: keep(canvasTex(backPanelCanvas())) })),
     pages: keep(new T.MeshLambertMaterial({ map: keep(canvasTex(pagesCanvas())) })),
+    brass: keep(new T.MeshLambertMaterial({ color: '#b8924a', emissive: '#2a1a05' })),
+    metal: keep(new T.MeshLambertMaterial({ color: '#9a958c' })),
+    bulb: keep(new T.MeshBasicMaterial({ color: '#ffe4ad' })),
+    plaster: keep(new T.MeshLambertMaterial({ color: '#d9c6a5' })),
+    ceiling: keep(new T.MeshLambertMaterial({ color: '#eee3cf' })),
+    white: keep(new T.MeshLambertMaterial({ color: '#f2ede4' })),
+    fabric: keep(new T.MeshLambertMaterial({ color: '#7a5a3c' })),
+    fabric2: keep(new T.MeshLambertMaterial({ color: '#a4543c' })),
+    green: keep(new T.MeshLambertMaterial({ color: '#4d7a45' })),
+    pot: keep(new T.MeshLambertMaterial({ color: '#b5643c' })),
+    black: keep(new T.MeshPhongMaterial({ color: '#0c0e12', shininess: 90, specular: '#444' })),
   };
-  // Sayfa kenarlarına örnek rengi (instance color) uygulanmasın
   M.pages.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', ''); };
   M.pages.customProgramCacheKey = () => 'pages-nocolor';
   async function loadCoverTexture(k) {
@@ -283,188 +292,284 @@ export async function renderHall(view) {
       return t;
     } catch { return null; }
   }
+  const box = (w, h, d, mat, x, y, z, parent) => { const m = new T.Mesh(keep(new T.BoxGeometry(w, h, d)), mat); m.position.set(x, y, z); parent.add(m); return m; };
+  const cyl = (rt, rb, h, mat, x, y, z, parent, seg = 20) => { const m = new T.Mesh(keep(new T.CylinderGeometry(rt, rb, h, seg)), mat); m.position.set(x, y, z); parent.add(m); return m; };
 
-  function buildRoom(radius) {
+  // ---------- Bölmeler (U sırasıyla: sol kol ortadan köşeye, kısa duvar soldan sağa, sağ kol köşeden ortaya) ----------
+  function bayFrames() {
+    const out = [], L = HALF, W = ROOMW;
+    for (let m = 3; m >= 0; m--) out.push({ wall: 'L', x: -W / 2 + CD / 2, z: -L + CD + (m + 0.5) * BAYW, rotY: Math.PI / 2 });
+    for (let k = 0; k < 4; k++) out.push({ wall: 'S', x: -W / 2 + CD + (k + 0.5) * BAYW, z: -L + CD / 2, rotY: 0 });
+    for (let m = 0; m < 4; m++) out.push({ wall: 'R', x: W / 2 - CD / 2, z: -L + CD + (m + 0.5) * BAYW, rotY: -Math.PI / 2 });
+    return out;
+  }
+
+  let world = null, bays = [], pick = [], frontMeshes = [], bodyMesh = null, bookIndex = [], ladder = null;
+
+  function buildBay(f, i) {
     const g = new T.Group();
-    // Zemin
-    const fl = keep(canvasTex(planksCanvas(), { repeat: [radius / 1.6, radius / 1.6] }));
-    const floor = new T.Mesh(keep(new T.CircleGeometry(radius + 1.2, 64)), keep(new T.MeshLambertMaterial({ map: fl })));
+    g.position.set(f.x, 0, f.z); g.rotation.y = f.rotY;
+    const CHH = BASE + ROWS * ROWH + 0.03;
+    box(BAYW - 0.02, CHH, 0.02, M.back, 0, CHH / 2, -CD / 2 + 0.012, g);
+    for (const sx of [-1, 1]) box(0.03, CHH, CD, M.wood, sx * (BAYW / 2 - 0.015), CHH / 2, 0, g);
+    for (let r = 0; r <= ROWS; r++) box(BAYW - 0.06, 0.025, CD, M.shelf, 0, BASE + r * ROWH, 0, g);
+    box(BAYW, BASE, CD + 0.02, M.dark, 0, BASE / 2, 0.01, g);
+    box(BAYW + 0.004, CEIL - CHH, CD + 0.04, M.wood, 0, CHH + (CEIL - CHH) / 2, 0.01, g); // tavana kadar korniş
+    g.updateMatrixWorld(true);
+    g.traverse(o => { o.userData.bay = i; if (o.isMesh) pick.push(o); });
+    return g;
+  }
+
+  // ---------- Oda kabuğu ve eşyalar ----------
+  function buildRoom() {
+    const g = new T.Group(), W = ROOMW, L = HALF;
+    // zemin
+    const fl = keep(canvasTex(planksCanvas(), { repeat: [W / 1.6, (2 * L) / 1.6] }));
+    const floor = new T.Mesh(keep(new T.PlaneGeometry(W, 2 * L)), keep(new T.MeshLambertMaterial({ map: fl })));
     floor.rotation.x = -Math.PI / 2; g.add(floor);
-    // Halı
-    const rug = new T.Mesh(keep(new T.CircleGeometry(Math.min(2.2, radius * 0.5), 64)), keep(new T.MeshLambertMaterial({ map: keep(canvasTex(rugCanvas())) })));
-    rug.rotation.x = -Math.PI / 2; rug.position.y = 0.005; g.add(rug);
-    // Duvar (dolapların arkası) ve kubbe
-    const wallTex = keep(canvasTex(woodCanvas('#2c1b10', 512, 512, true, 11), { repeat: [radius * 2, 1.5] }));
-    const wall = new T.Mesh(keep(new T.CylinderGeometry(radius + 0.5, radius + 0.5, 5.2, 72, 1, true)), keep(new T.MeshLambertMaterial({ map: wallTex, side: T.BackSide })));
-    wall.position.y = 2.6; g.add(wall);
-    const dome = new T.Mesh(keep(new T.SphereGeometry(radius + 0.5, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2)), keep(new T.MeshLambertMaterial({ color: '#3b2a1f', side: T.BackSide })));
-    dome.position.y = 5.2; dome.scale.y = 0.45; g.add(dome);
-    // Kubbe kirişleri
-    for (let i = 0; i < 12; i++) {
-      const rib = new T.Mesh(keep(new T.TorusGeometry(radius + 0.45, 0.05, 6, 48, Math.PI / 2)), M.dark);
-      rib.position.y = 5.2; rib.scale.y = 0.45; rib.rotation.y = (i / 12) * Math.PI * 2; rib.rotation.z = Math.PI / 2; rib.rotation.order = 'YZX';
-      g.add(rib);
+    // duvarlar ve tavan
+    const wall = (w, x, z, ry) => { const m = new T.Mesh(keep(new T.PlaneGeometry(w, CEIL)), M.plaster); m.position.set(x, CEIL / 2, z); m.rotation.y = ry; g.add(m); return m; };
+    wall(2 * L, -W / 2, 0, Math.PI / 2); wall(2 * L, W / 2, 0, -Math.PI / 2); wall(W, 0, -L, 0); wall(W, 0, L, Math.PI);
+    const ceil = new T.Mesh(keep(new T.PlaneGeometry(W, 2 * L)), M.ceiling); ceil.rotation.x = Math.PI / 2; ceil.position.y = CEIL; g.add(ceil);
+    for (const bz of [-2.6, -0.9, 0.9, 2.6]) box(W, 0.16, 0.14, M.wood, 0, CEIL - 0.08, bz, g); // tavan kirişleri
+    // oturma yarısında lambri ve süpürgelik
+    for (const sx of [-1, 1]) { box(0.02, 0.95, L, M.dark, sx * (W / 2 - 0.01), 0.475, L / 2, g); box(0.03, 0.04, L, M.wood, sx * (W / 2 - 0.02), 0.97, L / 2, g); }
+    box(W, 0.95, 0.02, M.dark, 0, 0.475, L - 0.01, g);
+    // köşe dolgu (U'nun köşeleri) ve kol uçları
+    for (const sx of [-1, 1]) {
+      box(CD, CEIL, CD, M.wood, sx * (W / 2 - CD / 2), CEIL / 2, -L + CD / 2, g);
+      box(CD + 0.02, CEIL, 0.06, M.wood, sx * (W / 2 - CD / 2), CEIL / 2, -L + CD + 4 * BAYW + 0.03, g);
     }
-    // Avize
-    const chand = new T.Group(); chand.position.y = 4.6;
-    const ring = new T.Mesh(keep(new T.TorusGeometry(0.7, 0.03, 8, 48)), M.brass); ring.rotation.x = Math.PI / 2; chand.add(ring);
-    const bulbM = keep(new T.MeshBasicMaterial({ color: '#ffe4ad' }));
-    for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; const bl = new T.Mesh(keep(new T.SphereGeometry(0.06, 12, 8)), bulbM); bl.position.set(Math.cos(a) * 0.7, 0.08, Math.sin(a) * 0.7); chand.add(bl); }
-    const chain = new T.Mesh(keep(new T.CylinderGeometry(0.012, 0.012, 1.2, 6)), M.brass); chain.position.y = 0.6; chand.add(chain);
-    g.add(chand);
-    const cl = new T.PointLight('#ffd49a', 26 * PH.lamps, 0, 1.6); cl.position.set(0, 4.3, 0); g.add(cl);
-    // Duvar aplikleri (ışıklar) — 4 tanesi gerçek ışık
-    for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-      const pl = new T.PointLight('#ffc983', 9 * PH.lamps, 0, 1.8); pl.position.set(Math.sin(a) * (radius - 0.6), 3.1, -Math.cos(a) * (radius - 0.6)); g.add(pl);
-    }
-    // Okuma masası (arka tarafta)
-    const desk = new T.Group(); desk.position.set(0, 0, radius * 0.42);
-    const top = new T.Mesh(keep(new T.BoxGeometry(1.3, 0.05, 0.75)), M.wood); top.position.y = 0.76; desk.add(top);
-    for (const [lx, lz] of [[-0.6, -0.32], [0.6, -0.32], [-0.6, 0.32], [0.6, 0.32]]) { const leg = new T.Mesh(keep(new T.BoxGeometry(0.06, 0.74, 0.06)), M.dark); leg.position.set(lx, 0.37, lz); desk.add(leg); }
-    const lampBase = new T.Mesh(keep(new T.CylinderGeometry(0.08, 0.1, 0.03, 16)), M.brass); lampBase.position.set(0.42, 0.8, -0.15); desk.add(lampBase);
-    const stem = new T.Mesh(keep(new T.CylinderGeometry(0.012, 0.012, 0.36, 8)), M.brass); stem.position.set(0.42, 0.98, -0.15); desk.add(stem);
-    const shadeM = keep(new T.MeshLambertMaterial({ color: '#1f5a3a', emissive: '#0d2a1a', side: T.DoubleSide }));
-    const shadeMesh = new T.Mesh(keep(new T.CylinderGeometry(0.07, 0.17, 0.14, 24, 1, true)), shadeM); shadeMesh.position.set(0.42, 1.18, -0.15); desk.add(shadeMesh);
-    const bulb = new T.Mesh(keep(new T.SphereGeometry(0.04, 12, 8)), bulbM); bulb.position.set(0.42, 1.13, -0.15); desk.add(bulb);
-    const dl = new T.PointLight('#ffd28a', 3.5, 0, 2); dl.position.set(0.42, 1.08, -0.15); desk.add(dl);
-    // Masadaki kitaplar: şu an okunanlar üst üste
+    // kayan merdiven rayı (U boyunca)
+    const railY = BASE + ROWS * ROWH - 0.08, off = CD / 2 + 0.12;
+    const railL = new T.Mesh(keep(new T.CylinderGeometry(0.012, 0.012, 4 * BAYW + CD, 10)), M.brass);
+    for (const sx of [-1, 1]) { const r = railL.clone(); r.rotation.x = Math.PI / 2; r.position.set(sx * (W / 2 - CD / 2 - off), railY, -L + CD + 2 * BAYW); g.add(r); }
+    const railS = new T.Mesh(keep(new T.CylinderGeometry(0.012, 0.012, W - 2 * CD, 10)), M.brass); railS.rotation.z = Math.PI / 2; railS.position.set(0, railY, -L + CD / 2 + off); g.add(railS);
+
+    // halılar
+    const rugM = keep(new T.MeshLambertMaterial({ map: keep(canvasTex(rugCanvas())), transparent: true }));
+    const rug1 = new T.Mesh(keep(new T.PlaneGeometry(2.3, 2.3)), rugM); rug1.rotation.x = -Math.PI / 2; rug1.position.set(0, 0.004, -1.95); g.add(rug1);
+    const rug2 = new T.Mesh(keep(new T.PlaneGeometry(2.8, 2.8)), rugM); rug2.rotation.x = -Math.PI / 2; rug2.position.set(-0.45, 0.004, 2.05); g.add(rug2);
+
+    // ---- çalışma masası (U'nun ortası; oturan kişinin sırtı kısa duvara) ----
+    const desk = new T.Group(); desk.position.set(0, 0, -1.75); desk.userData.spot = 'desk';
+    box(1.45, 0.05, 0.75, M.wood, 0, 0.76, 0, desk);
+    box(1.35, 0.14, 0.05, M.dark, 0, 0.67, 0.33, desk);
+    for (const [lx, lz] of [[-0.66, -0.32], [0.66, -0.32], [-0.66, 0.32], [0.66, 0.32]]) box(0.06, 0.74, 0.06, M.dark, lx, 0.37, lz, desk);
+    cyl(0.08, 0.1, 0.03, M.brass, -0.52, 0.8, 0.1, desk, 16); cyl(0.012, 0.012, 0.36, M.brass, -0.52, 0.98, 0.1, desk, 8);
+    const shade = new T.Mesh(keep(new T.CylinderGeometry(0.07, 0.17, 0.14, 24, 1, true)), keep(new T.MeshLambertMaterial({ color: '#1f5a3a', emissive: '#0d2a1a', side: T.DoubleSide })));
+    shade.position.set(-0.52, 1.18, 0.1); desk.add(shade);
+    const bl = new T.Mesh(keep(new T.SphereGeometry(0.04, 12, 8)), M.bulb); bl.position.set(-0.52, 1.13, 0.1); desk.add(bl);
+    const dl = new T.PointLight('#ffd28a', 3.2 * PH.lamps, 0, 2); dl.position.set(-0.52, 1.08, 0.1); desk.add(dl);
     const reading = state.books.filter(b => b.status === 'Okunuyor').slice(0, 6);
     reading.forEach((b, i) => {
-      const side = keep(new T.MeshLambertMaterial({ color: spineHex(b) }));
-      const coverM = keep(new T.MeshLambertMaterial({ color: spineHex(b) }));
-      // yüzler: +x sırt, -x sayfalar, +y kapak, -y arka kapak, ±z sayfalar
+      const side = keep(new T.MeshLambertMaterial({ color: spineHex(b) })), coverM = keep(new T.MeshLambertMaterial({ color: spineHex(b) }));
       const bk = new T.Mesh(keep(new T.BoxGeometry(0.16, 0.03, 0.23)), [side, M.pages, coverM, side, M.pages, M.pages]);
-      bk.position.set(-0.3 + (i % 2) * 0.02, 0.8 + i * 0.031, (i % 3) * 0.01 - 0.02); bk.rotation.y = Math.PI + (hash(b.id) % 30 - 15) * Math.PI / 180;
+      bk.position.set(0.48 + (i % 2) * 0.02, 0.8 + i * 0.031, -0.12 + (i % 3) * 0.01); bk.rotation.y = (hash(b.id) % 30 - 15) * Math.PI / 180;
       bk.userData.deskBook = b.id; desk.add(bk); pick.push(bk);
       const k = coverKeyOf(b);
       if (k) loadCoverTexture(k).then(t => { if (!t) return; coverM.map = t; coverM.color.set('#ffffff'); coverM.needsUpdate = true; requestRender(); });
     });
-    // Açık kitap ve fincan
-    const open = new T.Group(); open.position.set(0.02, 0.787, 0.12); open.rotation.y = Math.PI + 0.12;
+    const open = new T.Group(); open.position.set(0, 0.787, 0.05);
     for (const lf of [true, false]) {
-      const geo = keep(new T.PlaneGeometry(0.15, 0.21, 12, 1));
-      const pa = geo.attributes.position;
-      for (let i = 0; i < pa.count; i++) { const px = pa.getX(i), t = (px + 0.075) / 0.15, u = lf ? 1 - t : t; pa.setZ(i, Math.sin(u * Math.PI) * 0.012 + (1 - u) * 0.004); }
+      const geo = keep(new T.PlaneGeometry(0.15, 0.21, 12, 1)), pa = geo.attributes.position;
+      for (let i = 0; i < pa.count; i++) { const t = (pa.getX(i) + 0.075) / 0.15, u = lf ? 1 - t : t; pa.setZ(i, Math.sin(u * Math.PI) * 0.012 + (1 - u) * 0.004); }
       geo.computeVertexNormals();
       const pg = new T.Mesh(geo, keep(new T.MeshLambertMaterial({ map: keep(canvasTex(openPageCanvas(lf))), side: T.DoubleSide })));
       pg.rotation.x = -Math.PI / 2; pg.position.x = lf ? -0.076 : 0.076; open.add(pg);
     }
-    const coverBoard = new T.Mesh(keep(new T.BoxGeometry(0.31, 0.006, 0.22)), keep(new T.MeshLambertMaterial({ color: '#5b1f24' }))); coverBoard.position.y = -0.004; open.add(coverBoard);
+    box(0.31, 0.006, 0.22, keep(new T.MeshLambertMaterial({ color: '#5b1f24' })), 0, -0.004, 0, open);
     desk.add(open);
-    const cup = new T.Group(); cup.position.set(0.3, 0.79, 0.15);
-    const porcelain = keep(new T.MeshLambertMaterial({ color: '#f2ede4' }));
-    const body = new T.Mesh(keep(new T.CylinderGeometry(0.04, 0.034, 0.085, 20, 1, true)), keep(new T.MeshLambertMaterial({ color: '#f2ede4', side: T.DoubleSide }))); body.position.y = 0.0425; cup.add(body);
+    const cup = new T.Group(); cup.position.set(-0.25, 0.79, 0.2);
+    const cb = new T.Mesh(keep(new T.CylinderGeometry(0.04, 0.034, 0.085, 20, 1, true)), keep(new T.MeshLambertMaterial({ color: '#f2ede4', side: T.DoubleSide }))); cb.position.y = 0.0425; cup.add(cb);
     const tea = new T.Mesh(keep(new T.CircleGeometry(0.038, 20)), keep(new T.MeshLambertMaterial({ color: '#6b3410' }))); tea.rotation.x = -Math.PI / 2; tea.position.y = 0.075; cup.add(tea);
-    const handle = new T.Mesh(keep(new T.TorusGeometry(0.022, 0.006, 6, 16)), porcelain); handle.position.set(0.045, 0.045, 0); cup.add(handle);
-    const saucer = new T.Mesh(keep(new T.CylinderGeometry(0.07, 0.06, 0.008, 24)), porcelain); saucer.position.y = 0.002; cup.add(saucer);
+    const hd = new T.Mesh(keep(new T.TorusGeometry(0.022, 0.006, 6, 16)), M.white); hd.position.set(0.045, 0.045, 0); cup.add(hd);
+    cyl(0.07, 0.06, 0.008, M.white, 0, 0.002, 0, cup, 24);
     desk.add(cup);
-    // Koltuk
-    const chair = new T.Group(); chair.position.set(-0.9, 0, radius * 0.42 + 0.55); chair.rotation.y = 0.5;
+    g.add(desk);
+    // masa sandalyesi (masanın kitaplık tarafında)
+    const chair = new T.Group(); chair.position.set(0, 0, -2.45); chair.userData.spot = 'desk';
     const leather = keep(new T.MeshLambertMaterial({ color: '#5a1d1d' }));
-    const seat = new T.Mesh(keep(new T.BoxGeometry(0.75, 0.22, 0.7)), leather); seat.position.y = 0.32; chair.add(seat);
-    const back = new T.Mesh(keep(new T.BoxGeometry(0.75, 0.6, 0.16)), leather); back.position.set(0, 0.68, 0.28); chair.add(back);
-    for (const sx of [-0.42, 0.42]) { const arm = new T.Mesh(keep(new T.BoxGeometry(0.12, 0.3, 0.7)), leather); arm.position.set(sx, 0.5, 0); chair.add(arm); }
-    g.add(desk); g.add(chair);
-    return g;
-  }
+    box(0.55, 0.08, 0.52, leather, 0, 0.47, 0, chair); box(0.55, 0.55, 0.07, leather, 0, 0.8, -0.24, chair);
+    for (const [lx, lz] of [[-0.24, -0.22], [0.24, -0.22], [-0.24, 0.22], [0.24, 0.22]]) box(0.04, 0.45, 0.04, M.dark, lx, 0.22, lz, chair);
+    g.add(chair);
 
-  // Kemerli pencere ve içeri giren ışık
-  function buildWindow(angle, radius) {
-    const g = new T.Group();
-    g.position.set(Math.sin(angle) * (radius + 0.42), 0, -Math.cos(angle) * (radius + 0.42));
-    g.rotation.y = -angle;
-    const tex = keep(canvasTex(windowCanvas(phase)));
-    const win = new T.Mesh(keep(new T.PlaneGeometry(1.7, 3.4)), keep(new T.MeshBasicMaterial({ map: tex, transparent: true, fog: false })));
-    win.position.set(0, 2.25, 0); g.add(win);
-    // pervaz ve denizlik
-    const sill = new T.Mesh(keep(new T.BoxGeometry(1.9, 0.08, 0.4)), M.wood); sill.position.set(0, 0.56, 0.16); g.add(sill);
-    for (const sx of [-1, 1]) { const jamb = new T.Mesh(keep(new T.BoxGeometry(0.12, 3.0, 0.3)), M.dark); jamb.position.set(sx * 0.93, 2.05, 0.1); g.add(jamb); }
-    // pencere önü minder (oturma köşesi)
-    const cushion = new T.Mesh(keep(new T.BoxGeometry(1.7, 0.12, 0.36)), keep(new T.MeshLambertMaterial({ color: '#3c5a74' }))); cushion.position.set(0, 0.66, 0.16); g.add(cushion);
-    const seatBase = new T.Mesh(keep(new T.BoxGeometry(1.8, 0.52, 0.4)), M.dark); seatBase.position.set(0, 0.26, 0.16); g.add(seatBase);
-    // ışık huzmesi (gündüz belirgin)
+    // ---- oturma köşesi ----
+    const sofa = new T.Group(); sofa.userData.spot = 'sofa';
+    const sx0 = -W / 2;
+    box(0.9, 0.42, 2.5, M.fabric, sx0 + 0.47, 0.21, 2.15, sofa);           // oturak (duvar boyunca)
+    box(0.22, 0.5, 2.5, M.fabric, sx0 + 0.13, 0.62, 2.15, sofa);           // sırt
+    box(1.15, 0.42, 0.9, M.fabric, sx0 + 1.47, 0.21, 1.35, sofa);          // L'nin kolu (şezlong)
+    box(0.9, 0.62, 0.2, M.fabric, sx0 + 0.47, 0.31, 3.45, sofa);           // kol dayama
+    for (let i = 0; i < 3; i++) box(0.62, 0.14, 0.78, M.fabric, sx0 + 0.55, 0.49, 1.35 + i * 0.8, sofa);
+    box(0.14, 0.34, 0.36, M.fabric2, sx0 + 0.32, 0.7, 2.9, sofa).rotation.z = 0.2;
+    box(0.14, 0.34, 0.36, keep(new T.MeshLambertMaterial({ color: '#c9a45c' })), sx0 + 0.32, 0.7, 1.6, sofa).rotation.z = 0.25;
+    g.add(sofa);
+    // sehpa
+    const table = new T.Group(); table.position.set(-0.45, 0, 2.15);
+    box(0.62, 0.05, 1.05, M.wood, 0, 0.42, 0, table);
+    for (const [lx, lz] of [[-0.26, -0.46], [0.26, -0.46], [-0.26, 0.46], [0.26, 0.46]]) box(0.05, 0.4, 0.05, M.dark, lx, 0.2, lz, table);
+    box(0.17, 0.03, 0.24, keep(new T.MeshLambertMaterial({ color: '#2f4d6b' })), 0.05, 0.46, -0.2, table);
+    box(0.16, 0.03, 0.22, keep(new T.MeshLambertMaterial({ color: '#8b2e2e' })), 0.06, 0.49, -0.18, table).rotation.y = 0.2;
+    cyl(0.04, 0.04, 0.09, M.white, -0.1, 0.49, 0.25, table, 16);
+    g.add(table);
+    // TV ve alt dolap (sağ uzun duvar)
+    const tv = new T.Group(); tv.position.set(W / 2, 0, 2.15);
+    box(0.42, 0.5, 1.9, M.dark, -0.21, 0.25, 0, tv);
+    box(0.04, 0.74, 1.3, M.black, -0.05, 1.38, 0, tv);
+    const scr = new T.Mesh(keep(new T.PlaneGeometry(1.24, 0.68)), keep(new T.MeshPhongMaterial({ color: '#10141a', shininess: 120, specular: '#666', emissive: '#05070a' })));
+    scr.position.set(-0.072, 1.38, 0); scr.rotation.y = -Math.PI / 2; tv.add(scr);
+    cyl(0.06, 0.05, 0.12, M.pot, -0.2, 0.56, 0.75, tv, 12);
+    const tvPlant = new T.Mesh(keep(new T.IcosahedronGeometry(0.11, 1)), M.green); tvPlant.position.set(-0.2, 0.72, 0.75); tv.add(tvPlant);
+    g.add(tv);
+    // berjer (pencere yanında, sağda)
+    const arm = new T.Group(); arm.position.set(1.25, 0, 3.45); arm.rotation.y = -2.55; arm.userData.spot = 'sofa';
+    box(0.75, 0.4, 0.75, M.fabric2, 0, 0.2, 0, arm); box(0.75, 0.6, 0.16, M.fabric2, 0, 0.7, -0.3, arm);
+    for (const s of [-1, 1]) box(0.14, 0.25, 0.75, M.fabric2, s * 0.37, 0.52, 0, arm);
+    g.add(arm);
+    // ayaklı lamba (koltuk ucu)
+    const fl2 = new T.Group(); fl2.position.set(-W / 2 + 0.35, 0, 3.75);
+    cyl(0.14, 0.16, 0.03, M.brass, 0, 0.015, 0, fl2, 16); cyl(0.012, 0.012, 1.55, M.brass, 0, 0.8, 0, fl2, 8);
+    const fsh = new T.Mesh(keep(new T.CylinderGeometry(0.14, 0.22, 0.26, 24, 1, true)), keep(new T.MeshLambertMaterial({ color: '#efe2c6', emissive: '#4a3a1e', side: T.DoubleSide }))); fsh.position.y = 1.62; fl2.add(fsh);
+    const flp = new T.PointLight('#ffd49a', 2.8 * PH.lamps, 0, 2); flp.position.y = 1.55; fl2.add(flp);
+    g.add(fl2);
+    // büyük bitki (pencere köşesi, solda)
+    const plant = new T.Group(); plant.position.set(-0.95, 0, HALF - 0.35);
+    cyl(0.18, 0.14, 0.42, M.pot, 0, 0.21, 0, plant, 16);
+    for (let i = 0; i < 7; i++) { const lf = new T.Mesh(keep(new T.IcosahedronGeometry(0.18 + (i % 3) * 0.04, 1)), M.green); lf.position.set(Math.sin(i * 1.7) * 0.18, 0.62 + i * 0.13, Math.cos(i * 1.7) * 0.18); lf.scale.y = 1.3; plant.add(lf); }
+    g.add(plant);
+    // koltuğun üstünde tablo
+    const pc = document.createElement('canvas'); pc.width = 512; pc.height = 340;
+    { const x = pc.getContext('2d'); const sg = x.createLinearGradient(0, 0, 0, 340); sg.addColorStop(0, '#e9c98d'); sg.addColorStop(1, '#c97a4a'); x.fillStyle = sg; x.fillRect(0, 0, 512, 340);
+      x.fillStyle = '#6b4a5c'; x.beginPath(); x.moveTo(0, 260); x.lineTo(140, 150); x.lineTo(260, 230); x.lineTo(380, 120); x.lineTo(512, 220); x.lineTo(512, 340); x.lineTo(0, 340); x.fill();
+      x.fillStyle = '#3f2c3a'; x.beginPath(); x.moveTo(0, 300); x.lineTo(200, 240); x.lineTo(512, 300); x.lineTo(512, 340); x.lineTo(0, 340); x.fill();
+      x.fillStyle = '#fff3d6'; x.beginPath(); x.arc(380, 90, 30, 0, 7); x.fill(); }
+    const art = new T.Mesh(keep(new T.PlaneGeometry(1.2, 0.8)), keep(new T.MeshLambertMaterial({ map: keep(canvasTex(pc)) })));
+    art.position.set(-W / 2 + 0.03, 1.75, 2.15); art.rotation.y = Math.PI / 2; g.add(art);
+    box(0.03, 0.88, 1.28, M.dark, -W / 2 + 0.015, 1.75, 2.15, g);
+    // pencere (uzak kısa duvar) ve perdeler
+    const wtex = keep(canvasTex(windowCanvas(phase)));
+    const win = new T.Mesh(keep(new T.PlaneGeometry(1.5, 3.0)), keep(new T.MeshBasicMaterial({ map: wtex, transparent: true })));
+    win.position.set(0.2, 1.62, HALF - 0.012); win.rotation.y = Math.PI; win.userData.spot = 'window'; g.add(win); pick.push(win);
+    box(1.7, 0.06, 0.25, M.wood, 0.2, 0.42, HALF - 0.12, g);
+    const cc = document.createElement('canvas'); cc.width = 128; cc.height = 8;
+    { const x = cc.getContext('2d'); for (let i = 0; i < 128; i++) { const v = 0.75 + Math.sin(i / 128 * Math.PI * 10) * 0.25; x.fillStyle = `rgb(${Math.round(60 * v)},${Math.round(88 * v)},${Math.round(72 * v)})`; x.fillRect(i, 0, 1, 8); } }
+    const curtM = keep(new T.MeshLambertMaterial({ map: keep(canvasTex(cc)), side: T.DoubleSide }));
+    for (const s of [-1, 1]) { const ct = new T.Mesh(keep(new T.PlaneGeometry(0.55, 3.1)), curtM); ct.position.set(0.2 + s * 1.0, 1.65, HALF - 0.08); ct.rotation.y = Math.PI; g.add(ct); }
+    cyl(0.015, 0.015, 2.7, M.brass, 0.2, 3.22, HALF - 0.1, g, 8).rotation.z = Math.PI / 2;
     if (phase !== 'night') {
       const bc = document.createElement('canvas'); bc.width = 64; bc.height = 256;
-      const bx = bc.getContext('2d'); const bg = bx.createLinearGradient(0, 0, 0, 256);
-      bg.addColorStop(0, 'rgba(255,240,210,.55)'); bg.addColorStop(1, 'rgba(255,240,210,0)'); bx.fillStyle = bg; bx.fillRect(0, 0, 64, 256);
-      const beam = new T.Mesh(keep(new T.PlaneGeometry(1.5, 4.2)), keep(new T.MeshBasicMaterial({ map: keep(canvasTex(bc)), transparent: true, opacity: phase === 'day' ? 0.35 : 0.22, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false })));
-      beam.position.set(0, 1.5, 1.6); beam.rotation.x = -1.05; g.add(beam);
+      const bx = bc.getContext('2d'), bg = bx.createLinearGradient(0, 0, 0, 256);
+      bg.addColorStop(0, 'rgba(255,240,210,.5)'); bg.addColorStop(1, 'rgba(255,240,210,0)'); bx.fillStyle = bg; bx.fillRect(0, 0, 64, 256);
+      const beam = new T.Mesh(keep(new T.PlaneGeometry(1.4, 3.6)), keep(new T.MeshBasicMaterial({ map: keep(canvasTex(bc)), transparent: true, opacity: phase === 'day' ? 0.3 : 0.2, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide })));
+      beam.position.set(0.2, 1.2, HALF - 1.4); beam.rotation.x = 1.1; g.add(beam);
     }
-    const dlg = new T.DirectionalLight(PH.light, PH.li);
-    dlg.position.copy(g.position).setY(4.5); dlg.target.position.set(0, 0, 0);
-    return { g, light: dlg };
-  }
-
-  // Dolap iskeleti
-  function buildCase(title, sub, angle, radius) {
-    const g = new T.Group();
-    g.position.set(Math.sin(angle) * radius, 0, -Math.cos(angle) * radius);
-    g.rotation.y = -angle;
-    const add = (geo, mat, x, y, z) => { const m = new T.Mesh(keep(geo), mat); m.position.set(x, y, z); g.add(m); return m; };
-    add(new T.BoxGeometry(CW + 0.1, CH, 0.03), M.back, 0, CH / 2, -CD / 2 - 0.015);
-    for (const sx of [-1, 1]) add(new T.BoxGeometry(0.05, CH + 0.05, CD + 0.04), M.wood, sx * (CW / 2 + 0.025), CH / 2, 0);
-    for (let r = 0; r <= ROWS; r++) add(new T.BoxGeometry(CW, 0.025, CD), M.shelf, 0, BASE + r * ROWH, 0);
-    add(new T.BoxGeometry(CW + 0.12, BASE, CD + 0.06), M.dark, 0, BASE / 2, 0.01);
-    add(new T.BoxGeometry(CW + 0.24, 0.1, CD + 0.12), M.wood, 0, CH + 0.05, 0.02);
-    add(new T.BoxGeometry(CW + 0.3, 0.05, CD + 0.18), M.dark, 0, CH + 0.125, 0.03);
-    const pt = keep(canvasTex(plaqueCanvas(title, sub)));
-    const pl = add(new T.PlaneGeometry(1.4, 0.22), keep(new T.MeshLambertMaterial({ map: pt, emissive: '#3a2a10', emissiveMap: pt })), 0, CH + 0.32, CD / 2 + 0.02);
-    pl.userData.plaque = true;
-    g.updateMatrixWorld(true);
-    g.traverse(o => { if (o.isMesh) pick.push(o); });
+    const sun = new T.DirectionalLight(PH.light, PH.li * 0.45); sun.position.set(0.4, 7, HALF + 0.5); sun.target.position.set(0, 0, -1); g.add(sun); g.add(sun.target);
+    // tavan lambaları (masa ve oturma köşesi üstünde)
+    for (const pz of [-1.8, 2.1]) {
+      const pend = new T.Group(); pend.position.set(pz < 0 ? 0 : -0.45, CEIL, pz);
+      cyl(0.006, 0.006, 0.7, M.metal, 0, -0.35, 0, pend, 6);
+      const sh2 = new T.Mesh(keep(new T.CylinderGeometry(0.08, 0.26, 0.2, 28, 1, true)), keep(new T.MeshLambertMaterial({ color: '#c9a45c', emissive: '#2a1a05', side: T.DoubleSide }))); sh2.position.y = -0.8; pend.add(sh2);
+      const b2 = new T.Mesh(keep(new T.SphereGeometry(0.05, 12, 8)), M.bulb); b2.position.y = -0.85; pend.add(b2);
+      const pl = new T.PointLight('#ffd49a', 7 * PH.lamps, 0, 1.7); pl.position.y = -0.95; pend.add(pl);
+      g.add(pend);
+    }
+    g.traverse(o => { if (o.isMesh && (o.userData.spot || o.parent?.userData?.spot)) { if (!o.userData.spot) o.userData.spot = o.parent.userData.spot; if (!pick.includes(o)) pick.push(o); } });
     return g;
   }
 
+  // Kayan merdiven
+  function buildLadder() {
+    const g = new T.Group();
+    const H = BASE + ROWS * ROWH - 0.08, lean = 0.62;
+    const ang = Math.atan2(lean, H), len = Math.hypot(lean, H);
+    const inner = new T.Group(); inner.rotation.x = -ang; g.add(inner);
+    for (const s of [-1, 1]) box(0.035, len, 0.05, M.wood, s * 0.22, len / 2, 0, inner);
+    for (let y = 0.3; y < len - 0.1; y += 0.3) cyl(0.014, 0.014, 0.44, M.dark, 0, y, 0, inner, 8).rotation.z = Math.PI / 2;
+    for (const s of [-1, 1]) { const hk = new T.Mesh(keep(new T.TorusGeometry(0.03, 0.008, 6, 12, Math.PI)), M.brass); hk.position.set(s * 0.22, len, 0.02); inner.add(hk); }
+    // tekerlekler
+    for (const s of [-1, 1]) cyl(0.03, 0.03, 0.02, M.metal, s * 0.22, 0.03, 0, g, 12).rotation.z = Math.PI / 2;
+    g.userData.local = new T.Vector3(BAYW / 2, 0, CD / 2 + 0.12 + lean);
+    return g;
+  }
+  function ladderPose(bi) {
+    const b = bays[bi]; if (!b) return null;
+    const p = ladder.userData.local.clone().applyMatrix4(b.group.matrixWorld);
+    return { p, q: b.group.quaternion.clone() };
+  }
+
+  // ---------- Kurulum: rafları doldur ----------
   function build() {
-    if (world) { scene.remove(world); }
+    if (world) scene.remove(world);
     world = new T.Group(); scene.add(world);
-    cases = []; pick = []; bookIndex = []; frontMeshes = [];
+    bays = []; pick = []; bookIndex = []; frontMeshes = [];
     buildLeads();
-    // Grupları dolaplara böl (taşan grup yeni dolaba)
+    world.add(buildRoom());
+    bayFrames().forEach((f, i) => { const g = buildBay(f, i); world.add(g); bays.push({ group: g, f }); });
+    ladder = buildLadder(); world.add(ladder);
+    const lp = ladderPose(4); if (lp) { ladder.position.copy(lp.p); ladder.quaternion.copy(lp.q); }
+
+    // Kitaplar → yuvalar (bölme × raf), her türe kitap sayısıyla orantılı yuva
     const gs = groups(mode);
-    const items = []; // { case, x, row, b | sep }
-    const caseDefs = [];
-    for (const g of gs) {
-      let part = 0, row = ROWS - 1, x = 0.02, prevA = null, prevS = null, run = 0;
-      const newCase = () => { part++; caseDefs.push({ title: g.title, sub: `${g.books.length} kitap${part > 1 ? ` · ${part}. dolap` : ''}`, items: [] }); row = ROWS - 1; x = 0.02; };
-      newCase();
-      for (const b of g.books) {
-        const sk = seriesKey(b);
-        let sep = null;
-        if (prevA !== null && b.author !== prevA) { if (run >= 2) sep = 'end'; run = 0; } else if (prevA !== null && sk !== prevS) sep = 'div';
-        const h = hash(b.id), hs = sk ? hash(sk) : h;
-        const w = 0.02 + (h % 15) * 0.0013, ht = 0.2 + ((hs >> 5) % 13) * 0.0042, d = 0.15 + ((h >> 11) % 4) * 0.012;
-        const sw = sep === 'end' ? 0.03 : sep === 'div' ? 0.012 : 0;
-        if (x + sw + w > CW - 0.02) { row--; x = 0.02; if (row < 0) newCase(); }
-        const cd = caseDefs[caseDefs.length - 1];
-        if (sep && x > 0.03) { cd.items.push({ sep, row, x }); x += sw; }
-        cd.items.push({ b, row, x, w, ht, d }); x += w + 0.0015;
-        prevA = b.author; prevS = sk; run++;
+    const slots = [];
+    bays.forEach((b, bi) => { for (let r = ROWS - 1; r >= 0; r--) slots.push({ bi, r }); });
+    const S = slots.length, total = gs.reduce((a, g) => a + g.books.length, 0) || 1;
+    const dims = b => { const sk = seriesKey(b), h = hash(b.id), hs = sk ? hash(sk) : h; return { w: 0.02 + (h % 15) * 0.0013, ht: 0.2 + ((hs >> 5) % 13) * 0.0042, d: 0.15 + ((h >> 11) % 4) * 0.012 }; };
+    const need = gs.map(g => Math.max(1, Math.ceil(g.books.reduce((a, b) => a + dims(b).w + 0.004, 0.05) / (SLOTW - 0.06))));
+    let alloc = gs.map((g, i) => Math.max(need[i], Math.round((g.books.length / total) * S)));
+    let sum = alloc.reduce((a, b) => a + b, 0);
+    while (sum > S) { let k = -1; alloc.forEach((a, i) => { if (a > need[i] && (k < 0 || a - need[i] > alloc[k] - need[k])) k = i; }); if (k < 0) break; alloc[k]--; sum--; }
+    while (sum < S) { let k = 0; alloc.forEach((a, i) => { if (gs[i].books.length / a > gs[k].books.length / alloc[k]) k = i; }); alloc[k]++; sum++; }
+    const items = [], decor = [], plates = [];
+    let si = 0;
+    gs.forEach((g, gi) => {
+      const n = alloc[gi], per = g.books.length / n;
+      let bi0 = 0, lastBay = -1;
+      for (let k = 0; k < n && si < S; k++, si++) {
+        const slot = slots[si];
+        const take = Math.round(per * (k + 1)) - Math.round(per * k);
+        const chunk = g.books.slice(bi0, bi0 + take); bi0 += take;
+        if (slot.bi !== lastBay) { plates.push({ slot, title: g.title, sub: `${g.books.length} kitap` }); lastBay = slot.bi; }
+        let x = 0.015, prevA = null, prevS = null, run = 0;
+        for (const b of chunk) {
+          const sk = seriesKey(b), dm = dims(b);
+          let sep = null;
+          if (prevA !== null && b.author !== prevA) { if (run >= 2) sep = 'end'; run = 0; } else if (prevA !== null && sk !== prevS) sep = 'div';
+          if (sep) { items.push({ sep, slot, x }); x += sep === 'end' ? 0.03 : 0.012; }
+          if (x + dm.w > SLOTW) break;
+          items.push({ b, slot, x, ...dm }); x += dm.w + 0.0015;
+          prevA = b.author; prevS = sk; run++;
+        }
+        if (chunk.length) { items.push({ sep: 'end', slot, x: x + 0.004 }); x += 0.03; }
+        // boş kalan yere süs
+        const free = SLOTW - x - 0.01, hh = hash(`${si}:${slot.bi}`);
+        if (free > 0.14) {
+          const kinds = ['plant', 'vase', 'stack', 'globe', 'frame', 'stack', 'none'];
+          const kind = kinds[hh % kinds.length];
+          if (kind !== 'none') decor.push({ kind, slot, x: x + Math.min(free - 0.12, 0.04 + ((hh >> 4) % 100) / 100 * Math.max(0, free - 0.3)), h: hh });
+        }
       }
-    }
-    const n = caseDefs.length, S = n + 1, wSlot = Math.round(S / 2);
-    R = Math.max(3.4, (S * (CW + 0.55)) / (2 * Math.PI));
-    world.add(buildRoom(R));
-    const W = buildWindow((wSlot / S) * Math.PI * 2, R);
-    world.add(W.g); world.add(W.light); world.add(W.light.target);
-    caseDefs.forEach((cd, i) => {
-      const ang = ((i < wSlot ? i : i + 1) / S) * Math.PI * 2;
-      const g = buildCase(cd.title, cd.sub, ang, R);
-      g.userData.caseIndex = i; world.add(g);
-      cases.push({ group: g, angle: ang, def: cd });
-      g.traverse(o => { o.userData.caseIndex = i; });
+      // kalan kitaplar (güvenlik): son yuvaya sığmazsa atlanır
     });
-    for (const c of cases) for (const it of c.def.items) if (it.b) bookIndex.push({ ...it, c });
-    // Kitap gövdeleri (tek InstancedMesh) ve sırt yüzleri (atlas başına bir InstancedMesh)
+    // boş kalan yuvalara da süs
+    for (; si < S; si++) decor.push({ kind: ['plant', 'vase', 'stack', 'globe'][si % 4], slot: slots[si], x: 0.25, h: hash(`e${si}`) });
+
+    // Dünya koordinatı yardımcıları
+    const m4 = new T.Matrix4(), tmp = new T.Matrix4(), q = new T.Quaternion(), v = new T.Vector3(), s = new T.Vector3();
+    const place = (slot, lx, ly, lz, sx, sy, sz, rotY = 0) => {
+      const bm = bays[slot.bi].group.matrixWorld;
+      v.set(-SLOTW / 2 + lx, BASE + slot.r * ROWH + 0.0125 + ly, lz); s.set(sx, sy, sz);
+      q.setFromAxisAngle(new T.Vector3(0, 1, 0), rotY);
+      tmp.compose(v, q, s); return m4.multiplyMatrices(bm, tmp).clone();
+    };
+
+    // Kitap gövdeleri ve sırt atlasları
+    for (const it of items) if (it.b) bookIndex.push(it);
     const N = bookIndex.length;
     const boardM = keep(new T.MeshLambertMaterial({ color: '#ffffff' }));
-    // yüzler: +x, -x kapak kartonu (renkli); +y, -y, -z sayfa kenarı; +z sırt (üstüne atlas biner)
     bodyMesh = new T.InstancedMesh(keep(new T.BoxGeometry(1, 1, 1)), [boardM, boardM, M.pages, M.pages, boardM, M.pages], Math.max(1, N));
-    const m4 = new T.Matrix4(), tmp = new T.Matrix4(), q = new T.Quaternion(), v = new T.Vector3(), s = new T.Vector3();
-    const atlasCount = Math.ceil(N / PER);
     const atlases = [];
-    for (let a = 0; a < atlasCount; a++) {
+    for (let a = 0; a < Math.ceil(N / PER); a++) {
       const c = document.createElement('canvas'); c.width = c.height = AT;
       const tex = keep(canvasTex(c)); tex.anisotropy = 8;
       const mat = keep(new T.MeshLambertMaterial({ map: tex }));
@@ -473,50 +578,75 @@ export async function renderHall(view) {
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aCell;\nuniform vec2 uCell;')
           .replace('#include <uv_vertex>', '#include <uv_vertex>\n#ifdef USE_MAP\n  vMapUv = (aCell + uv) * uCell;\n#endif');
       };
-      const cnt = Math.min(PER, N - a * PER);
-      const geo = keep(new T.PlaneGeometry(1, 1));
-      const cells = new Float32Array(cnt * 2);
+      const cnt = Math.min(PER, N - a * PER), geo = keep(new T.PlaneGeometry(1, 1)), cells = new Float32Array(cnt * 2);
       geo.setAttribute('aCell', new T.InstancedBufferAttribute(cells, 2));
       const mesh = new T.InstancedMesh(geo, mat, cnt);
-      atlases.push({ c, x: c.getContext('2d'), tex, mesh, cells });
-      frontMeshes.push(mesh);
+      atlases.push({ c, x: c.getContext('2d'), tex, mesh, cells }); frontMeshes.push(mesh);
     }
-    const metalItems = [];
+    const zf = CD / 2 - 0.012;
     bookIndex.forEach((it, i) => {
-      const cm = it.c.group.matrixWorld;
-      const y = BASE + it.row * ROWH + 0.0125;
-      const lx = -CW / 2 + it.x + it.w / 2, zFront = CD / 2 - 0.012;
-      // gövde
-      v.set(lx, y + it.ht / 2, zFront - it.d / 2); s.set(it.w, it.ht, it.d);
-      tmp.compose(v, q.identity(), s); m4.multiplyMatrices(cm, tmp);
-      bodyMesh.setMatrixAt(i, m4);
+      bodyMesh.setMatrixAt(i, place(it.slot, it.x + it.w / 2, it.ht / 2, zf - it.d / 2, it.w, it.ht, it.d));
       bodyMesh.setColorAt(i, new T.Color(shade(spineHex(it.b), 0.75)));
-      // sırt yüzü
       const a = Math.floor(i / PER), j = i % PER, A = atlases[a];
-      v.set(lx, y + it.ht / 2, zFront + 0.0009); s.set(it.w, it.ht, 1);
-      tmp.compose(v, q.identity(), s); m4.multiplyMatrices(cm, tmp);
-      A.mesh.setMatrixAt(j, m4);
+      const fm = place(it.slot, it.x + it.w / 2, it.ht / 2, zf + 0.0009, it.w, it.ht, 1);
+      A.mesh.setMatrixAt(j, fm);
       const col = j % (AT / CELLW), row = Math.floor(j / (AT / CELLW));
       A.cells[j * 2] = col; A.cells[j * 2 + 1] = (AT / CELLH) - 1 - row;
       drawSpine(A.x, col * CELLW, row * CELLH, it.b);
-      it.atlas = a; it.slot = j; it.i = i; it.base = m4.clone();
+      it.atlas = a; it.slotIdx = j; it.i = i; it.base = fm;
+      it.bay = bays[it.slot.bi];
     });
-    for (const c of cases) for (const it of c.def.items) if (it.sep) metalItems.push({ ...it, c });
-    if (metalItems.length) {
-      const mm = new T.InstancedMesh(keep(new T.BoxGeometry(1, 1, 1)), M.metal, metalItems.length);
-      metalItems.forEach((it, i) => {
-        const y = BASE + it.row * ROWH + 0.0125, end = it.sep === 'end';
-        const w = end ? 0.006 : 0.003, h = end ? 0.15 : 0.19, d = end ? 0.13 : 0.15;
-        v.set(-CW / 2 + it.x + (end ? 0.012 : 0.004), y + h / 2, CD / 2 - 0.02 - d / 2); s.set(w, h, d);
-        tmp.compose(v, q.identity(), s); m4.multiplyMatrices(it.c.group.matrixWorld, tmp); mm.setMatrixAt(i, m4);
+    bodyMesh.frustumCulled = false; bodyMesh.instanceMatrix.needsUpdate = true; if (bodyMesh.instanceColor) bodyMesh.instanceColor.needsUpdate = true;
+    world.add(bodyMesh);
+    for (const A of atlases) { A.tex.needsUpdate = true; A.mesh.instanceMatrix.needsUpdate = true; A.mesh.frustumCulled = false; world.add(A.mesh); }
+    world.userData.atlases = atlases;
+
+    // Kitap destekleri / ayraçlar
+    const seps = items.filter(it => it.sep);
+    if (seps.length) {
+      const mm = new T.InstancedMesh(keep(new T.BoxGeometry(1, 1, 1)), M.metal, seps.length);
+      seps.forEach((it, i) => {
+        const end = it.sep === 'end', w = end ? 0.006 : 0.003, h = end ? 0.15 : 0.19, d = end ? 0.13 : 0.15;
+        mm.setMatrixAt(i, place(it.slot, it.x + (end ? 0.012 : 0.004), h / 2, zf - 0.01 - d / 2, w, h, d));
         mm.setColorAt(i, new T.Color(end ? '#a8a396' : '#c9a960'));
       });
       mm.frustumCulled = false; world.add(mm);
     }
-    bodyMesh.instanceMatrix.needsUpdate = true; if (bodyMesh.instanceColor) bodyMesh.instanceColor.needsUpdate = true;
-    bodyMesh.frustumCulled = false; world.add(bodyMesh);
-    for (const A of atlases) { A.tex.needsUpdate = true; A.mesh.instanceMatrix.needsUpdate = true; A.mesh.frustumCulled = false; world.add(A.mesh); }
-    world.userData.atlases = atlases;
+    // Süsler (tür başına tek InstancedMesh)
+    const parts = {
+      pot: { geo: new T.CylinderGeometry(0.05, 0.04, 0.09, 14), mat: M.pot, list: [] },
+      leaf: { geo: new T.IcosahedronGeometry(0.075, 1), mat: M.green, list: [] },
+      vase: { geo: new T.CylinderGeometry(0.03, 0.05, 0.2, 16), mat: keep(new T.MeshLambertMaterial({ color: '#ffffff' })), list: [] },
+      book: { geo: new T.BoxGeometry(1, 1, 1), mat: keep(new T.MeshLambertMaterial({ color: '#ffffff' })), list: [] },
+      globe: { geo: new T.SphereGeometry(0.07, 20, 14), mat: keep(new T.MeshLambertMaterial({ color: '#ffffff' })), list: [] },
+      stand: { geo: new T.CylinderGeometry(0.035, 0.045, 0.05, 12), mat: M.brass, list: [] },
+      frame: { geo: new T.BoxGeometry(0.13, 0.17, 0.015), mat: keep(new T.MeshLambertMaterial({ color: '#ffffff' })), list: [] },
+    };
+    const VASE = ['#2f5d7c', '#b5643c', '#e8e0d0', '#5b7a4a', '#7a3a4a'], STACK = ['#8b2e2e', '#2f4d6b', '#4a5a3a', '#7a5a2a', '#3a2a4a', '#9a7a4a'];
+    const zc = zf - 0.09;
+    for (const d of decor) {
+      const h = d.h;
+      if (d.kind === 'plant') { parts.pot.list.push({ m: place(d.slot, d.x + 0.05, 0.045, zc, 1, 1, 1) }); parts.leaf.list.push({ m: place(d.slot, d.x + 0.05, 0.14, zc, 1, 1.25, 1) }); }
+      else if (d.kind === 'vase') parts.vase.list.push({ m: place(d.slot, d.x + 0.05, 0.1, zc, 1, 1, 1), c: VASE[h % VASE.length] });
+      else if (d.kind === 'globe') { parts.stand.list.push({ m: place(d.slot, d.x + 0.07, 0.025, zc, 1, 1, 1) }); parts.globe.list.push({ m: place(d.slot, d.x + 0.07, 0.12, zc, 1, 1, 1), c: '#3d6a8c' }); }
+      else if (d.kind === 'frame') parts.frame.list.push({ m: place(d.slot, d.x + 0.07, 0.085, zc - 0.02, 1, 1, 1, 0.15), c: '#c9a45c' });
+      else if (d.kind === 'stack') { const n = 2 + (h % 3); for (let k = 0; k < n; k++) parts.book.list.push({ m: place(d.slot, d.x + 0.1 + ((h >> k) % 3) * 0.004, 0.017 + k * 0.034, zc, 0.19 - k * 0.01, 0.032, 0.14, (((h >> (k + 3)) % 9) - 4) * 0.02), c: STACK[(h + k) % STACK.length] }); }
+    }
+    for (const p of Object.values(parts)) {
+      if (!p.list.length) continue;
+      const im = new T.InstancedMesh(keep(p.geo), p.mat, p.list.length);
+      p.list.forEach((e, i) => { im.setMatrixAt(i, e.m); if (e.c) im.setColorAt(i, new T.Color(e.c)); });
+      im.frustumCulled = false; world.add(im);
+    }
+    // Tür tabelaları (rafın ön kenarında)
+    for (const pl of plates) {
+      const t = keep(canvasTex(plaqueCanvas(pl.title, pl.sub)));
+      const m = new T.Mesh(keep(new T.PlaneGeometry(0.42, 0.066)), keep(new T.MeshLambertMaterial({ map: t, emissive: '#3a2a10', emissiveMap: t })));
+      const bm = bays[pl.slot.bi].group.matrixWorld;
+      m.position.set(0, BASE + pl.slot.r * ROWH - 0.022, CD / 2 + 0.004).applyMatrix4(bm);
+      m.quaternion.copy(bays[pl.slot.bi].group.quaternion);
+      m.userData.bay = pl.slot.bi; world.add(m); pick.push(m);
+    }
     pick.push(bodyMesh, ...frontMeshes);
     colorQueue(atlases);
     requestRender();
@@ -529,14 +659,8 @@ export async function renderHall(view) {
     const byKey = new Map();
     for (const it of bookIndex) { const k = colorKey(it.b); if (k && !(k in colors)) (byKey.get(k) || byKey.set(k, []).get(k)).push(it); }
     const keys = [...byKey.keys()];
-    let active = 0, dirty = new Set(), flushT = 0;
-    const flush = () => {
-      flushT = 0;
-      for (const a of dirty) atlases[a].tex.needsUpdate = true;
-      dirty = new Set();
-      if (bodyMesh.instanceColor) bodyMesh.instanceColor.needsUpdate = true;
-      requestRender();
-    };
+    let active = 0, dirtyA = new Set(), flushT = 0;
+    const flush = () => { flushT = 0; for (const a of dirtyA) atlases[a].tex.needsUpdate = true; dirtyA = new Set(); if (bodyMesh.instanceColor) bodyMesh.instanceColor.needsUpdate = true; requestRender(); };
     const pump = () => {
       while (!colorAbort && active < 3 && keys.length) {
         const k = keys.shift(); active++;
@@ -545,9 +669,8 @@ export async function renderHall(view) {
           colors[k] = col; saveColors();
           for (const it of byKey.get(k)) {
             const A = atlases[it.atlas], cols = AT / CELLW;
-            drawSpine(A.x, (it.slot % cols) * CELLW, Math.floor(it.slot / cols) * CELLH, it.b);
-            dirty.add(it.atlas);
-            bodyMesh.setColorAt(it.i, new T.Color(shade(col, 0.75)));
+            drawSpine(A.x, (it.slotIdx % cols) * CELLW, Math.floor(it.slotIdx / cols) * CELLH, it.b);
+            dirtyA.add(it.atlas); bodyMesh.setColorAt(it.i, new T.Color(shade(col, 0.75)));
           }
           if (!flushT) flushT = setTimeout(flush, 600);
         }).catch(() => {}).finally(() => { active--; pump(); });
@@ -556,46 +679,54 @@ export async function renderHall(view) {
     pump();
   }
 
-  // ---------- Kamera ve dokunma ----------
-  let yaw = 0, pitch = -0.04, fov = 70;
-  const pos = new T.Vector3(0, EYE, 0);
-  let anim = null, dirty = true, raf = 0, atCase = -1;
+  // ---------- Kamera ----------
+  let yaw = V.lib.yaw, pitch = V.lib.pitch, fov = 72;
+  const pos = new T.Vector3(...V.lib.p);
+  let anim = null, dirty = true, raf = 0, atBay = -1, ladderAnim = null, pulled = null;
   const requestRender = () => { dirty = true; if (!raf) raf = requestAnimationFrame(loop); };
-  function applyCam() {
-    camera.position.copy(pos);
-    camera.rotation.order = 'YXZ'; camera.rotation.y = -yaw; camera.rotation.x = pitch;
-    camera.fov = fov; camera.updateProjectionMatrix();
-  }
+  function applyCam() { camera.position.copy(pos); camera.rotation.order = 'YXZ'; camera.rotation.y = -yaw; camera.rotation.x = pitch; camera.fov = fov; camera.updateProjectionMatrix(); }
   function loop(now) {
     raf = 0;
     if (anim) {
       const t = Math.min(1, (now - anim.t0) / anim.ms), e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-      pos.lerpVectors(anim.from, anim.to, e);
-      yaw = anim.yaw0 + (anim.yaw1 - anim.yaw0) * e; pitch = anim.p0 + (anim.p1 - anim.p0) * e;
+      pos.lerpVectors(anim.from, anim.to, e); yaw = anim.yaw0 + (anim.yaw1 - anim.yaw0) * e; pitch = anim.p0 + (anim.p1 - anim.p0) * e;
       if (t >= 1) { const cb = anim.done; anim = null; cb?.(); }
+      dirty = true;
+    }
+    if (ladderAnim) {
+      const t = Math.min(1, (now - ladderAnim.t0) / ladderAnim.ms), e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      ladder.position.lerpVectors(ladderAnim.p0, ladderAnim.p1, e); ladder.quaternion.slerpQuaternions(ladderAnim.q0, ladderAnim.q1, e);
+      if (t >= 1) ladderAnim = null;
       dirty = true;
     }
     if (inertia && !dragging) { yaw += inertia; inertia *= 0.92; if (Math.abs(inertia) < 0.0002) inertia = 0; dirty = true; }
     if (pulled) dirty = true;
     if (dirty) { dirty = false; applyCam(); renderer.render(scene, camera); }
-    if (anim || inertia || pulled?.anim) raf = requestAnimationFrame(loop);
+    if (anim || inertia || ladderAnim || pulled?.anim) raf = requestAnimationFrame(loop);
   }
   const angDiff = (a, b) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d; };
-  function goTo(to, yaw1, p1, ms = 900, done) {
-    anim = { from: pos.clone(), to, yaw0: yaw, yaw1: angDiff(yaw, yaw1), p0: pitch, p1, t0: performance.now(), ms, done };
-    requestRender();
+  function goTo(to, yaw1, p1, ms = 900, done) { anim = { from: pos.clone(), to, yaw0: yaw, yaw1: angDiff(yaw, yaw1), p0: pitch, p1, t0: performance.now(), ms, done }; requestRender(); }
+  const setNav = on => $$('.hall-nav', view).forEach(x => { x.hidden = !on; });
+  function goView(k) {
+    const vv = V[k]; if (!vv) return;
+    goTo(new T.Vector3(...vv.p), vv.yaw, vv.pitch, 1100); atBay = -1; setNav(false);
+    $$('[data-view]', view).forEach(b => b.classList.toggle('on', b.dataset.view === k));
+    sound('step');
   }
-  function walkToCase(i) {
-    const c = cases[i]; if (!c) return;
-    const dist = R - 2.35;
-    goTo(new T.Vector3(Math.sin(c.angle) * dist, EYE, -Math.cos(c.angle) * dist), c.angle, 0.06, 1000);
-    atCase = i; $('#hall-home', view).hidden = false; $$('.hall-nav', view).forEach(x => { x.hidden = false; });
+  function walkToBay(i) {
+    const b = bays[i]; if (!b) return;
+    const nrm = new T.Vector3(0, 0, 1).applyQuaternion(b.group.quaternion);
+    const to = b.group.position.clone().addScaledVector(nrm, 1.85); to.y = 1.62;
+    goTo(to, Math.atan2(-nrm.x, nrm.z), 0.16, 1000);
+    atBay = i; setNav(true); $$('[data-view]', view).forEach(x => x.classList.remove('on'));
+    const lp = ladderPose(i);
+    if (lp) ladderAnim = { p0: ladder.position.clone(), p1: lp.p, q0: ladder.quaternion.clone(), q1: lp.q, t0: performance.now() + 150, ms: 1100 };
+    sound('step');
   }
-  function goHome() { goTo(new T.Vector3(0, EYE, 0), yaw, -0.04, 900); atCase = -1; $('#hall-home', view).hidden = true; $$('.hall-nav', view).forEach(x => { x.hidden = true; }); }
-  const stepCase = d => { if (atCase < 0 || !cases.length) return; walkToCase((atCase + d + cases.length) % cases.length); sound('step'); };
-  $('#hall-home', view).addEventListener('click', goHome);
-  $('#hall-prev', view).addEventListener('click', () => stepCase(-1));
-  $('#hall-next', view).addEventListener('click', () => stepCase(1));
+  const stepBay = d => { if (atBay < 0) return; walkToBay((atBay + d + bays.length) % bays.length); };
+  $('#hall-prev', view).addEventListener('click', () => stepBay(-1));
+  $('#hall-next', view).addEventListener('click', () => stepBay(1));
+  $$('[data-view]', view).forEach(b => b.addEventListener('click', () => goView(b.dataset.view)));
 
   let dragging = false, inertia = 0, last = null, start = null, pinch = null;
   const pointers = new Map();
@@ -609,11 +740,11 @@ export async function renderHall(view) {
   cv.addEventListener('pointermove', e => {
     if (!pointers.has(e.pointerId)) return;
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (pinch && pointers.size === 2) { const [a, b] = [...pointers.values()]; fov = Math.max(30, Math.min(80, pinch.fov * pinch.d / Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)))); requestRender(); return; }
+    if (pinch && pointers.size === 2) { const [a, b] = [...pointers.values()]; fov = Math.max(28, Math.min(82, pinch.fov * pinch.d / Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)))); requestRender(); return; }
     if (!dragging || anim) return;
-    const k = (fov / 70) * 0.0055;
+    const k = (fov / 72) * 0.0055;
     const dx = e.clientX - last.x, dy = e.clientY - last.y, dt = Math.max(1, performance.now() - last.t);
-    yaw -= dx * k; pitch = Math.max(-0.75, Math.min(0.75, pitch + dy * k));
+    yaw -= dx * k; pitch = Math.max(-0.9, Math.min(0.9, pitch + dy * k));
     inertia = (-dx * k) / dt * 16;
     last = { x: e.clientX, y: e.clientY, t: performance.now() };
     requestRender();
@@ -625,12 +756,13 @@ export async function renderHall(view) {
     dragging = false;
     const ddx = start ? e.clientX - start.x : 0, ddt = start ? performance.now() - start.t : 1e9;
     if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 8 && ddt < 450) { inertia = 0; tap(e); }
-    else if (atCase >= 0 && start && Math.abs(ddx) > 70 && ddt < 380 && Math.abs(ddx) > Math.abs(e.clientY - start.y) * 1.5) { inertia = 0; stepCase(ddx < 0 ? 1 : -1); }
+    else if (atBay >= 0 && start && Math.abs(ddx) > 70 && ddt < 380 && Math.abs(ddx) > Math.abs(e.clientY - start.y) * 1.5) { inertia = 0; stepBay(ddx < 0 ? 1 : -1); }
     else requestRender();
   };
   cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
-  cv.addEventListener('wheel', e => { e.preventDefault(); fov = Math.max(30, Math.min(80, fov + e.deltaY * 0.03)); requestRender(); }, { passive: false });
+  cv.addEventListener('wheel', e => { e.preventDefault(); fov = Math.max(28, Math.min(82, fov + e.deltaY * 0.03)); requestRender(); }, { passive: false });
 
+  // ---------- Ses ----------
   let actx = null;
   function sound(kind) {
     if (localStorage.getItem('hall.sound') === '0') return;
@@ -653,47 +785,44 @@ export async function renderHall(view) {
     e.currentTarget.textContent = off ? '🔇' : '🔊';
   });
 
+  // ---------- Dokunma ----------
   const ray = new T.Raycaster(), ndc = new T.Vector2();
-  let pulled = null;
   function tap(e) {
     if (anim || pulled) return;
     const r = cv.getBoundingClientRect();
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     applyCam(); ray.setFromCamera(ndc, camera);
     const hit = ray.intersectObjects(pick, false)[0];
-    window.__hallLastHit = hit ? { name: hit.object === bodyMesh ? 'body' : frontMeshes.includes(hit.object) ? 'front' : hit.object.userData.caseIndex != null ? 'case' : 'other', id: hit.instanceId, d: hit.distance } : null;
+    window.__hallLastHit = hit ? { name: hit.object === bodyMesh ? 'body' : frontMeshes.includes(hit.object) ? 'front' : hit.object.userData.bay != null ? 'bay' : hit.object.userData.spot || 'other', id: hit.instanceId, geo: hit.object.geometry?.parameters, d: hit.distance, p: hit.point && [hit.point.x, hit.point.y, hit.point.z].map(v => +v.toFixed(2)) } : null;
     if (!hit) return;
     const o = hit.object;
     if (o.userData.deskBook) { const b = state.books.find(x => x.id === o.userData.deskBook); if (b) { sound('out'); openBookPopup(b, { color: spineHex(b) }); } return; }
     let it = null;
     if (o === bodyMesh && hit.instanceId != null) it = bookIndex[hit.instanceId];
     else if (frontMeshes.includes(o) && hit.instanceId != null) it = bookIndex[frontMeshes.indexOf(o) * PER + hit.instanceId];
-    const ci = it ? cases.indexOf(it.c) : o.userData.caseIndex;
-    if (ci == null || ci < 0) return;
-    const c = cases[ci];
-    const camDist = Math.hypot(pos.x - c.group.position.x, pos.z - c.group.position.z);
-    if (!it || camDist > 3.0) { walkToCase(ci); sound('step'); return; }
-    pullOut(it);
+    if (it) {
+      const bi = it.slot.bi, bp = bays[bi].group.position;
+      if (Math.hypot(pos.x - bp.x, pos.z - bp.z) > 2.6) { walkToBay(bi); return; }
+      pullOut(it); return;
+    }
+    if (o.userData.bay != null) { walkToBay(o.userData.bay); return; }
+    if (o.userData.spot) goView(o.userData.spot);
   }
-  // Kitabı raftan çek, sonra bilgi kartını aç
   function pullOut(it) {
     const atl = world.userData.atlases[it.atlas];
-    const out = new T.Matrix4().makeTranslation(0, 0.035, 0.16);
+    const qn = it.bay.group.quaternion;
     const set = k => {
-      const local = new T.Matrix4().makeTranslation(0, 0.035 * k, 0.16 * k);
+      const dir = new T.Vector3(0, 0.035 * k, 0.16 * k).applyQuaternion(qn);
       const mb = new T.Matrix4(); bodyMesh.getMatrixAt(it.i, mb);
-      // gövde ve sırtı aynı ötelemeyle kaydır (dolabın yönünde)
-      const dir = new T.Vector3(0, 0.035 * k, 0.16 * k).applyQuaternion(it.c.group.quaternion);
       const mBody = it.bodyBase || (it.bodyBase = mb.clone());
       bodyMesh.setMatrixAt(it.i, new T.Matrix4().makeTranslation(dir.x, dir.y, dir.z).multiply(mBody));
-      atl.mesh.setMatrixAt(it.slot, new T.Matrix4().makeTranslation(dir.x, dir.y, dir.z).multiply(it.base));
+      atl.mesh.setMatrixAt(it.slotIdx, new T.Matrix4().makeTranslation(dir.x, dir.y, dir.z).multiply(it.base));
       bodyMesh.instanceMatrix.needsUpdate = true; atl.mesh.instanceMatrix.needsUpdate = true;
-      void local; void out;
     };
     const run = (from, to, ms) => new Promise(res => {
       const t0 = performance.now();
       pulled = { it, anim: true };
-      const step = now => { const t = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - t, 3); set(from + (to - from) * e); dirty = true; applyCam(); renderer.render(scene, camera); if (t < 1) requestAnimationFrame(step); else { pulled.anim = false; res(); } };
+      const step = now => { const t = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - t, 3); set(from + (to - from) * e); applyCam(); renderer.render(scene, camera); if (t < 1) requestAnimationFrame(step); else { pulled.anim = false; res(); } };
       requestAnimationFrame(step);
     });
     sound('out');
@@ -702,23 +831,24 @@ export async function renderHall(view) {
     });
   }
 
-  // Boyut
+  // ---------- Boyut, mod ----------
   const resize = () => {
     const w = view.clientWidth || window.innerWidth, h = cv.parentElement.clientHeight || window.innerHeight;
     renderer.setSize(w, h, false); cv.style.width = `${w}px`; cv.style.height = `${h}px`;
-    camera.aspect = w / h; fov = w < h ? 72 : 60; requestRender();
+    camera.aspect = w / h; fov = w < h ? 72 : 58; requestRender();
   };
   window.addEventListener('resize', resize);
   $$('[data-mode]', view).forEach(b => b.addEventListener('click', () => {
     mode = b.dataset.mode; try { localStorage.setItem(LS_MODE, mode); } catch { /* yok */ }
     $$('[data-mode]', view).forEach(x => x.classList.toggle('on', x === b));
-    colorAbort = true; atCase = -1; $('#hall-home', view).hidden = true; pos.set(0, EYE, 0);
+    colorAbort = true; atBay = -1; setNav(false);
     build();
   }));
 
   build();
   resize();
   $('#hall-load', view)?.remove();
+  $$('[data-view]', view).forEach(b => b.classList.toggle('on', b.dataset.view === 'lib'));
   requestRender();
 
   return () => {
@@ -727,7 +857,7 @@ export async function renderHall(view) {
     cancelAnimationFrame(raf);
     window.removeEventListener('resize', resize);
     document.body.classList.remove('shelf-mode');
-    scene.traverse(o => { if (o.isMesh || o.isInstancedMesh) { o.geometry?.dispose?.(); } });
+    scene.traverse(o => { if (o.isMesh || o.isInstancedMesh) o.geometry?.dispose?.(); });
     for (const d of disposables) d.dispose?.();
     for (const A of world?.userData?.atlases || []) A.tex.dispose();
     renderer.dispose();
