@@ -202,7 +202,7 @@ export async function renderShelf(view) {
   }
 
   draw();
-  return () => document.body.classList.remove('shelf-mode');
+  return () => { document.body.classList.remove('shelf-mode'); document.querySelectorAll('.shelf-pop').forEach(x => x.remove()); };
 }
 
 // ---------- Kitap açılır pencere: raftan çıkar, döner, kapağı gösterir ----------

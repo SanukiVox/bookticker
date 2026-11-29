@@ -1,7 +1,7 @@
 // 🏛 3D Okuma Salonu (three.js): yuvarlak salon, duvarlar boyunca dolaplar, raflarda gerçek 3D kitaplar.
 // Kaydırarak etrafa bakılır; dolaba dokununca ona yürünür; kitaba dokununca raftan çıkar ve bilgi kartı açılır.
 import { state, displayTitle, genreColor, colorFor } from '../store.js';
-import { $, $$, coverUrlOf } from '../ui.js';
+import { $, $$, coverUrlOf, coverKeyOf } from '../ui.js';
 import { groups, buildLeads, seriesKey, colorKey, hash, lastName, colors, saveColors, dominantColor, lum, openBookPopup } from './shelf.js';
 
 const MODES = { genre: 'Tür', author: 'Yazar', status: 'Durum' };
@@ -95,6 +95,98 @@ function plaqueCanvas(title, sub) {
   return c;
 }
 
+// Günün saatine göre evre
+function dayPhase(d = new Date()) {
+  const h = d.getHours() + d.getMinutes() / 60;
+  if (h >= 7.5 && h < 17) return 'day';
+  if (h >= 5.5 && h < 7.5) return 'dawn';
+  if (h >= 17 && h < 20.5) return 'dusk';
+  return 'night';
+}
+const PHASE = {
+  day: { sky: ['#6fa8dc', '#bcd9f0', '#eaf3f8'], sun: '#fff6d8', light: '#fff1d6', li: 1.6, hemi: 0.75, lamps: 0.55 },
+  dawn: { sky: ['#4a5a8c', '#e7a07a', '#f6d2a2'], sun: '#ffd29a', light: '#ffc58f', li: 0.9, hemi: 0.6, lamps: 0.85 },
+  dusk: { sky: ['#2c2f5c', '#c0607a', '#f2a65e'], sun: '#ff9d5c', light: '#ffaa70', li: 0.8, hemi: 0.55, lamps: 0.95 },
+  night: { sky: ['#05070f', '#0d1530', '#1b2a4a'], moon: true, light: '#8fa8ff', li: 0.35, hemi: 0.45, lamps: 1.15 },
+};
+// Kemerli pencere: dışı duvar, içi gökyüzü, kayıt (mullion) çizgileri
+function windowCanvas(phase) {
+  const P = PHASE[phase];
+  const c = document.createElement('canvas'); c.width = 512; c.height = 1024;
+  const x = c.getContext('2d');
+  const arch = () => { x.beginPath(); x.moveTo(40, 1000); x.lineTo(40, 260); x.arc(256, 260, 216, Math.PI, 0); x.lineTo(472, 1000); x.closePath(); };
+  x.clearRect(0, 0, 512, 1024);
+  x.save(); arch(); x.clip();
+  const g = x.createLinearGradient(0, 40, 0, 1000); g.addColorStop(0, P.sky[0]); g.addColorStop(0.6, P.sky[1]); g.addColorStop(1, P.sky[2]);
+  x.fillStyle = g; x.fillRect(0, 0, 512, 1024);
+  let seed = 3; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  if (P.moon) {
+    for (let i = 0; i < 160; i++) { x.fillStyle = `rgba(255,255,240,${0.3 + rnd() * 0.7})`; const r0 = rnd() * 1.6 + 0.4; x.beginPath(); x.arc(rnd() * 512, rnd() * 760, r0, 0, 7); x.fill(); }
+    const mg = x.createRadialGradient(330, 250, 10, 330, 250, 120); mg.addColorStop(0, 'rgba(230,235,255,.5)'); mg.addColorStop(1, 'rgba(230,235,255,0)');
+    x.fillStyle = mg; x.fillRect(0, 0, 512, 600);
+    x.fillStyle = '#f4f1e2'; x.beginPath(); x.arc(330, 250, 46, 0, 7); x.fill();
+    x.fillStyle = P.sky[0]; x.beginPath(); x.arc(350, 238, 40, 0, 7); x.fill();
+  } else {
+    const sy = phase === 'day' ? 230 : 690;
+    const sg = x.createRadialGradient(300, sy, 10, 300, sy, 200); sg.addColorStop(0, P.sun); sg.addColorStop(0.25, `${P.sun}99`); sg.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = sg; x.fillRect(0, 0, 512, 1024);
+    for (let i = 0; i < 7; i++) {
+      const cx = rnd() * 512, cy = 120 + rnd() * 520, w = 80 + rnd() * 120;
+      x.fillStyle = phase === 'day' ? 'rgba(255,255,255,.75)' : 'rgba(255,200,180,.45)';
+      for (let k = 0; k < 5; k++) { x.beginPath(); x.ellipse(cx + (k - 2) * w * 0.22, cy + Math.sin(k) * 8, w * 0.28, w * 0.14, 0, 0, 7); x.fill(); }
+    }
+  }
+  // uzak ağaç siluetleri
+  x.fillStyle = phase === 'night' ? '#03050a' : phase === 'day' ? '#4c6b4a' : '#2a2230';
+  for (let i = 0; i < 14; i++) { const tx = i * 40 - 10 + rnd() * 20, th = 70 + rnd() * 90; x.beginPath(); x.ellipse(tx, 1000 - th * 0.6, 34, th * 0.6, 0, 0, 7); x.fill(); }
+  x.restore();
+  // kayıtlar ve çerçeve
+  x.strokeStyle = '#2a1a0e'; x.lineWidth = 22; arch(); x.stroke();
+  x.lineWidth = 9;
+  x.beginPath(); x.moveTo(256, 44); x.lineTo(256, 1000); x.stroke();
+  for (const y of [420, 620, 820]) { x.beginPath(); x.moveTo(40, y); x.lineTo(472, y); x.stroke(); }
+  x.beginPath(); x.arc(256, 260, 120, Math.PI, 0); x.stroke();
+  return c;
+}
+// Kitap üst/alt/arka yüzü: sayfa kenarı çizgileri
+function pagesCanvas() {
+  const c = document.createElement('canvas'); c.width = 64; c.height = 16;
+  const x = c.getContext('2d');
+  x.fillStyle = '#efe5cf'; x.fillRect(0, 0, 64, 16);
+  for (let i = 0; i < 64; i += 2) { x.fillStyle = `rgba(120,95,60,${0.08 + (i % 6 === 0 ? 0.1 : 0)})`; x.fillRect(i, 0, 1, 16); }
+  x.fillStyle = 'rgba(80,60,40,.35)'; x.fillRect(0, 0, 3, 16); x.fillRect(61, 0, 3, 16);
+  return c;
+}
+// Dolap arka paneli: her rafın altında gölge, raf üstünde karanlık köşe
+function backPanelCanvas() {
+  const H = 1024, c = woodCanvas('#3a2314', 256, H, true, 21);
+  const x = c.getContext('2d');
+  const yOf = m => (1 - m / CH) * H;
+  for (let r = 0; r < ROWS; r++) {
+    const top = BASE + (r + 1) * ROWH, bot = BASE + r * ROWH;
+    const g = x.createLinearGradient(0, yOf(top), 0, yOf(top - 0.16));
+    g.addColorStop(0, 'rgba(0,0,0,.75)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = g; x.fillRect(0, yOf(top), 256, yOf(top - 0.16) - yOf(top));
+    const g2 = x.createLinearGradient(0, yOf(bot + 0.05), 0, yOf(bot));
+    g2.addColorStop(0, 'rgba(0,0,0,0)'); g2.addColorStop(1, 'rgba(0,0,0,.45)');
+    x.fillStyle = g2; x.fillRect(0, yOf(bot + 0.05), 256, yOf(bot) - yOf(bot + 0.05));
+  }
+  const gs = x.createLinearGradient(0, 0, 256, 0); gs.addColorStop(0, 'rgba(0,0,0,.45)'); gs.addColorStop(0.12, 'rgba(0,0,0,0)'); gs.addColorStop(0.88, 'rgba(0,0,0,0)'); gs.addColorStop(1, 'rgba(0,0,0,.45)');
+  x.fillStyle = gs; x.fillRect(0, 0, 256, H);
+  return c;
+}
+// Açık kitap sayfası: satırlar
+function openPageCanvas(left) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 360;
+  const x = c.getContext('2d');
+  const g = x.createLinearGradient(left ? 256 : 0, 0, left ? 0 : 256, 0); g.addColorStop(0, '#d9ccb0'); g.addColorStop(0.12, '#f3ead6'); g.addColorStop(1, '#f6eedc');
+  x.fillStyle = g; x.fillRect(0, 0, 256, 360);
+  x.fillStyle = 'rgba(50,40,30,.55)';
+  let seed = left ? 5 : 9; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (let y = 40; y < 330; y += 11) { const w = y > 300 && left ? 80 : 180 + rnd() * 10; if (rnd() > 0.93) continue; x.fillRect(left ? 46 : 30, y, w, 3); }
+  return c;
+}
+
 // Bir sırt hücresini atlasa çiz
 function drawSpine(x, cx, cy, b) {
   const col = spineHex(b), light = lum(col) > 0.6;
@@ -134,11 +226,12 @@ export async function renderHall(view) {
     <canvas id="hall-cv"></canvas>
     <div class="hall-top">
       <a class="icon-btn" href="#/" aria-label="Geri"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></a>
-      <b>Okuma Salonu</b>
+      <b>Salon</b>
+      <button class="icon-btn" id="hall-snd" aria-label="Ses" style="font-size:18px">${localStorage.getItem('hall.sound') === '0' ? '🔇' : '🔊'}</button>
       <div class="seg mini">${Object.entries(MODES).map(([k, l]) => `<button class="${k === mode ? 'on' : ''}" data-mode="${k}">${l}</button>`).join('')}</div>
     </div>
     <div class="hall-hint" id="hall-hint">👆 Kaydırarak etrafına bak · dolaba dokunup yaklaş · kitaba dokun</div>
-    <div class="hall-bar"><button class="hall-btn" id="hall-home" hidden>⟲ Salonun ortası</button><a class="hall-btn ghost" href="#/shelf">▤ Düz raflar</a></div>
+    <div class="hall-bar"><button class="hall-btn ghost hall-nav" id="hall-prev" hidden aria-label="Önceki dolap">‹</button><button class="hall-btn" id="hall-home" hidden>⟲ Salonun ortası</button><a class="hall-btn ghost" href="#/shelf">▤ Düz raflar</a><button class="hall-btn ghost hall-nav" id="hall-next" hidden aria-label="Sonraki dolap">›</button></div>
     <div class="hall-load" id="hall-load">Salon hazırlanıyor…</div>
   </div>`;
   try { T = await import('../../vendor/three.module.min.js'); }
@@ -159,7 +252,8 @@ export async function renderHall(view) {
   const keep = o => { disposables.push(o); return o; };
 
   // Işıklar
-  scene.add(new T.HemisphereLight('#ffe2b8', '#2a1a10', 0.55));
+  const phase = dayPhase(), PH = PHASE[phase];
+  scene.add(new T.HemisphereLight('#ffe2b8', '#2a1a10', PH.hemi));
   scene.add(new T.AmbientLight('#ffdcb0', 0.18));
 
   let world = null; // mod değişince yeniden kurulan kısım
@@ -174,7 +268,21 @@ export async function renderHall(view) {
     brass: keep(new T.MeshLambertMaterial({ color: '#b8924a', emissive: '#2a1a05' })),
     metal: keep(new T.MeshLambertMaterial({ color: '#9a958c' })),
     gold: keep(new T.MeshLambertMaterial({ color: '#c9a960', emissive: '#3a2a08' })),
+    back: keep(new T.MeshLambertMaterial({ map: keep(canvasTex(backPanelCanvas())) })),
+    pages: keep(new T.MeshLambertMaterial({ map: keep(canvasTex(pagesCanvas())) })),
   };
+  // Sayfa kenarlarına örnek rengi (instance color) uygulanmasın
+  M.pages.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', ''); };
+  M.pages.customProgramCacheKey = () => 'pages-nocolor';
+  async function loadCoverTexture(k) {
+    try {
+      const u = await coverUrlOf(k); if (!u) return null;
+      const img = new Image(); img.crossOrigin = 'anonymous';
+      await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = u; });
+      const t = keep(new T.Texture(img)); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; t.needsUpdate = true;
+      return t;
+    } catch { return null; }
+  }
 
   function buildRoom(radius) {
     const g = new T.Group();
@@ -204,11 +312,11 @@ export async function renderHall(view) {
     for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; const bl = new T.Mesh(keep(new T.SphereGeometry(0.06, 12, 8)), bulbM); bl.position.set(Math.cos(a) * 0.7, 0.08, Math.sin(a) * 0.7); chand.add(bl); }
     const chain = new T.Mesh(keep(new T.CylinderGeometry(0.012, 0.012, 1.2, 6)), M.brass); chain.position.y = 0.6; chand.add(chain);
     g.add(chand);
-    const cl = new T.PointLight('#ffd49a', 26, 0, 1.6); cl.position.set(0, 4.3, 0); g.add(cl);
+    const cl = new T.PointLight('#ffd49a', 26 * PH.lamps, 0, 1.6); cl.position.set(0, 4.3, 0); g.add(cl);
     // Duvar aplikleri (ışıklar) — 4 tanesi gerçek ışık
     for (let i = 0; i < 4; i++) {
       const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-      const pl = new T.PointLight('#ffc983', 9, 0, 1.8); pl.position.set(Math.sin(a) * (radius - 0.6), 3.1, -Math.cos(a) * (radius - 0.6)); g.add(pl);
+      const pl = new T.PointLight('#ffc983', 9 * PH.lamps, 0, 1.8); pl.position.set(Math.sin(a) * (radius - 0.6), 3.1, -Math.cos(a) * (radius - 0.6)); g.add(pl);
     }
     // Okuma masası (arka tarafta)
     const desk = new T.Group(); desk.position.set(0, 0, radius * 0.42);
@@ -223,10 +331,34 @@ export async function renderHall(view) {
     // Masadaki kitaplar: şu an okunanlar üst üste
     const reading = state.books.filter(b => b.status === 'Okunuyor').slice(0, 6);
     reading.forEach((b, i) => {
-      const bk = new T.Mesh(keep(new T.BoxGeometry(0.16, 0.03, 0.23)), keep(new T.MeshLambertMaterial({ color: spineHex(b) })));
-      bk.position.set(-0.3 + (i % 2) * 0.02, 0.8 + i * 0.031, (i % 3) * 0.01 - 0.02); bk.rotation.y = (hash(b.id) % 30 - 15) * Math.PI / 180;
+      const side = keep(new T.MeshLambertMaterial({ color: spineHex(b) }));
+      const coverM = keep(new T.MeshLambertMaterial({ color: spineHex(b) }));
+      // yüzler: +x sırt, -x sayfalar, +y kapak, -y arka kapak, ±z sayfalar
+      const bk = new T.Mesh(keep(new T.BoxGeometry(0.16, 0.03, 0.23)), [side, M.pages, coverM, side, M.pages, M.pages]);
+      bk.position.set(-0.3 + (i % 2) * 0.02, 0.8 + i * 0.031, (i % 3) * 0.01 - 0.02); bk.rotation.y = Math.PI + (hash(b.id) % 30 - 15) * Math.PI / 180;
       bk.userData.deskBook = b.id; desk.add(bk); pick.push(bk);
+      const k = coverKeyOf(b);
+      if (k) loadCoverTexture(k).then(t => { if (!t) return; coverM.map = t; coverM.color.set('#ffffff'); coverM.needsUpdate = true; requestRender(); });
     });
+    // Açık kitap ve fincan
+    const open = new T.Group(); open.position.set(0.02, 0.787, 0.12); open.rotation.y = Math.PI + 0.12;
+    for (const lf of [true, false]) {
+      const geo = keep(new T.PlaneGeometry(0.15, 0.21, 12, 1));
+      const pa = geo.attributes.position;
+      for (let i = 0; i < pa.count; i++) { const px = pa.getX(i), t = (px + 0.075) / 0.15, u = lf ? 1 - t : t; pa.setZ(i, Math.sin(u * Math.PI) * 0.012 + (1 - u) * 0.004); }
+      geo.computeVertexNormals();
+      const pg = new T.Mesh(geo, keep(new T.MeshLambertMaterial({ map: keep(canvasTex(openPageCanvas(lf))), side: T.DoubleSide })));
+      pg.rotation.x = -Math.PI / 2; pg.position.x = lf ? -0.076 : 0.076; open.add(pg);
+    }
+    const coverBoard = new T.Mesh(keep(new T.BoxGeometry(0.31, 0.006, 0.22)), keep(new T.MeshLambertMaterial({ color: '#5b1f24' }))); coverBoard.position.y = -0.004; open.add(coverBoard);
+    desk.add(open);
+    const cup = new T.Group(); cup.position.set(0.3, 0.79, 0.15);
+    const porcelain = keep(new T.MeshLambertMaterial({ color: '#f2ede4' }));
+    const body = new T.Mesh(keep(new T.CylinderGeometry(0.04, 0.034, 0.085, 20, 1, true)), keep(new T.MeshLambertMaterial({ color: '#f2ede4', side: T.DoubleSide }))); body.position.y = 0.0425; cup.add(body);
+    const tea = new T.Mesh(keep(new T.CircleGeometry(0.038, 20)), keep(new T.MeshLambertMaterial({ color: '#6b3410' }))); tea.rotation.x = -Math.PI / 2; tea.position.y = 0.075; cup.add(tea);
+    const handle = new T.Mesh(keep(new T.TorusGeometry(0.022, 0.006, 6, 16)), porcelain); handle.position.set(0.045, 0.045, 0); cup.add(handle);
+    const saucer = new T.Mesh(keep(new T.CylinderGeometry(0.07, 0.06, 0.008, 24)), porcelain); saucer.position.y = 0.002; cup.add(saucer);
+    desk.add(cup);
     // Koltuk
     const chair = new T.Group(); chair.position.set(-0.9, 0, radius * 0.42 + 0.55); chair.rotation.y = 0.5;
     const leather = keep(new T.MeshLambertMaterial({ color: '#5a1d1d' }));
@@ -237,13 +369,40 @@ export async function renderHall(view) {
     return g;
   }
 
+  // Kemerli pencere ve içeri giren ışık
+  function buildWindow(angle, radius) {
+    const g = new T.Group();
+    g.position.set(Math.sin(angle) * (radius + 0.42), 0, -Math.cos(angle) * (radius + 0.42));
+    g.rotation.y = -angle;
+    const tex = keep(canvasTex(windowCanvas(phase)));
+    const win = new T.Mesh(keep(new T.PlaneGeometry(1.7, 3.4)), keep(new T.MeshBasicMaterial({ map: tex, transparent: true, fog: false })));
+    win.position.set(0, 2.25, 0); g.add(win);
+    // pervaz ve denizlik
+    const sill = new T.Mesh(keep(new T.BoxGeometry(1.9, 0.08, 0.4)), M.wood); sill.position.set(0, 0.56, 0.16); g.add(sill);
+    for (const sx of [-1, 1]) { const jamb = new T.Mesh(keep(new T.BoxGeometry(0.12, 3.0, 0.3)), M.dark); jamb.position.set(sx * 0.93, 2.05, 0.1); g.add(jamb); }
+    // pencere önü minder (oturma köşesi)
+    const cushion = new T.Mesh(keep(new T.BoxGeometry(1.7, 0.12, 0.36)), keep(new T.MeshLambertMaterial({ color: '#3c5a74' }))); cushion.position.set(0, 0.66, 0.16); g.add(cushion);
+    const seatBase = new T.Mesh(keep(new T.BoxGeometry(1.8, 0.52, 0.4)), M.dark); seatBase.position.set(0, 0.26, 0.16); g.add(seatBase);
+    // ışık huzmesi (gündüz belirgin)
+    if (phase !== 'night') {
+      const bc = document.createElement('canvas'); bc.width = 64; bc.height = 256;
+      const bx = bc.getContext('2d'); const bg = bx.createLinearGradient(0, 0, 0, 256);
+      bg.addColorStop(0, 'rgba(255,240,210,.55)'); bg.addColorStop(1, 'rgba(255,240,210,0)'); bx.fillStyle = bg; bx.fillRect(0, 0, 64, 256);
+      const beam = new T.Mesh(keep(new T.PlaneGeometry(1.5, 4.2)), keep(new T.MeshBasicMaterial({ map: keep(canvasTex(bc)), transparent: true, opacity: phase === 'day' ? 0.35 : 0.22, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false })));
+      beam.position.set(0, 1.5, 1.6); beam.rotation.x = -1.05; g.add(beam);
+    }
+    const dlg = new T.DirectionalLight(PH.light, PH.li);
+    dlg.position.copy(g.position).setY(4.5); dlg.target.position.set(0, 0, 0);
+    return { g, light: dlg };
+  }
+
   // Dolap iskeleti
   function buildCase(title, sub, angle, radius) {
     const g = new T.Group();
     g.position.set(Math.sin(angle) * radius, 0, -Math.cos(angle) * radius);
     g.rotation.y = -angle;
     const add = (geo, mat, x, y, z) => { const m = new T.Mesh(keep(geo), mat); m.position.set(x, y, z); g.add(m); return m; };
-    add(new T.BoxGeometry(CW + 0.1, CH, 0.03), M.dark, 0, CH / 2, -CD / 2 - 0.015);
+    add(new T.BoxGeometry(CW + 0.1, CH, 0.03), M.back, 0, CH / 2, -CD / 2 - 0.015);
     for (const sx of [-1, 1]) add(new T.BoxGeometry(0.05, CH + 0.05, CD + 0.04), M.wood, sx * (CW / 2 + 0.025), CH / 2, 0);
     for (let r = 0; r <= ROWS; r++) add(new T.BoxGeometry(CW, 0.025, CD), M.shelf, 0, BASE + r * ROWH, 0);
     add(new T.BoxGeometry(CW + 0.12, BASE, CD + 0.06), M.dark, 0, BASE / 2, 0.01);
@@ -284,11 +443,13 @@ export async function renderHall(view) {
         prevA = b.author; prevS = sk; run++;
       }
     }
-    const n = caseDefs.length;
-    R = Math.max(3.4, (n * (CW + 0.55)) / (2 * Math.PI));
+    const n = caseDefs.length, S = n + 1, wSlot = Math.round(S / 2);
+    R = Math.max(3.4, (S * (CW + 0.55)) / (2 * Math.PI));
     world.add(buildRoom(R));
+    const W = buildWindow((wSlot / S) * Math.PI * 2, R);
+    world.add(W.g); world.add(W.light); world.add(W.light.target);
     caseDefs.forEach((cd, i) => {
-      const ang = (i / n) * Math.PI * 2;
+      const ang = ((i < wSlot ? i : i + 1) / S) * Math.PI * 2;
       const g = buildCase(cd.title, cd.sub, ang, R);
       g.userData.caseIndex = i; world.add(g);
       cases.push({ group: g, angle: ang, def: cd });
@@ -297,7 +458,9 @@ export async function renderHall(view) {
     for (const c of cases) for (const it of c.def.items) if (it.b) bookIndex.push({ ...it, c });
     // Kitap gövdeleri (tek InstancedMesh) ve sırt yüzleri (atlas başına bir InstancedMesh)
     const N = bookIndex.length;
-    bodyMesh = new T.InstancedMesh(keep(new T.BoxGeometry(1, 1, 1)), keep(new T.MeshLambertMaterial({ color: '#ffffff' })), Math.max(1, N));
+    const boardM = keep(new T.MeshLambertMaterial({ color: '#ffffff' }));
+    // yüzler: +x, -x kapak kartonu (renkli); +y, -y, -z sayfa kenarı; +z sırt (üstüne atlas biner)
+    bodyMesh = new T.InstancedMesh(keep(new T.BoxGeometry(1, 1, 1)), [boardM, boardM, M.pages, M.pages, boardM, M.pages], Math.max(1, N));
     const m4 = new T.Matrix4(), tmp = new T.Matrix4(), q = new T.Quaternion(), v = new T.Vector3(), s = new T.Vector3();
     const atlasCount = Math.ceil(N / PER);
     const atlases = [];
@@ -426,10 +589,13 @@ export async function renderHall(view) {
     const c = cases[i]; if (!c) return;
     const dist = R - 2.35;
     goTo(new T.Vector3(Math.sin(c.angle) * dist, EYE, -Math.cos(c.angle) * dist), c.angle, 0.06, 1000);
-    atCase = i; $('#hall-home', view).hidden = false;
+    atCase = i; $('#hall-home', view).hidden = false; $$('.hall-nav', view).forEach(x => { x.hidden = false; });
   }
-  function goHome() { goTo(new T.Vector3(0, EYE, 0), yaw, -0.04, 900); atCase = -1; $('#hall-home', view).hidden = true; }
+  function goHome() { goTo(new T.Vector3(0, EYE, 0), yaw, -0.04, 900); atCase = -1; $('#hall-home', view).hidden = true; $$('.hall-nav', view).forEach(x => { x.hidden = true; }); }
+  const stepCase = d => { if (atCase < 0 || !cases.length) return; walkToCase((atCase + d + cases.length) % cases.length); sound('step'); };
   $('#hall-home', view).addEventListener('click', goHome);
+  $('#hall-prev', view).addEventListener('click', () => stepCase(-1));
+  $('#hall-next', view).addEventListener('click', () => stepCase(1));
 
   let dragging = false, inertia = 0, last = null, start = null, pinch = null;
   const pointers = new Map();
@@ -457,11 +623,35 @@ export async function renderHall(view) {
     if (pointers.size < 2) pinch = null;
     if (!dragging) return;
     dragging = false;
-    if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 8 && performance.now() - start.t < 450) { inertia = 0; tap(e); }
+    const ddx = start ? e.clientX - start.x : 0, ddt = start ? performance.now() - start.t : 1e9;
+    if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 8 && ddt < 450) { inertia = 0; tap(e); }
+    else if (atCase >= 0 && start && Math.abs(ddx) > 70 && ddt < 380 && Math.abs(ddx) > Math.abs(e.clientY - start.y) * 1.5) { inertia = 0; stepCase(ddx < 0 ? 1 : -1); }
     else requestRender();
   };
   cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
   cv.addEventListener('wheel', e => { e.preventDefault(); fov = Math.max(30, Math.min(80, fov + e.deltaY * 0.03)); requestRender(); }, { passive: false });
+
+  let actx = null;
+  function sound(kind) {
+    if (localStorage.getItem('hall.sound') === '0') return;
+    try {
+      actx ||= new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+      const t0 = actx.currentTime, dur = kind === 'step' ? 0.35 : 0.28;
+      const buf = actx.createBuffer(1, Math.floor(actx.sampleRate * dur), actx.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+      const src = actx.createBufferSource(); src.buffer = buf;
+      const f = actx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = kind === 'in' ? 900 : kind === 'step' ? 400 : 1800; f.Q.value = 0.8;
+      const gn = actx.createGain(); gn.gain.setValueAtTime(0.0001, t0); gn.gain.exponentialRampToValueAtTime(kind === 'step' ? 0.05 : 0.12, t0 + 0.03); gn.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      src.connect(f).connect(gn).connect(actx.destination); src.start(t0); src.stop(t0 + dur);
+      if (kind === 'in') { const o = actx.createOscillator(), og = actx.createGain(); o.frequency.value = 110; og.gain.setValueAtTime(0.08, t0 + 0.2); og.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.32); o.connect(og).connect(actx.destination); o.start(t0 + 0.2); o.stop(t0 + 0.34); }
+    } catch { /* ses yok */ }
+  }
+  $('#hall-snd', view).addEventListener('click', e => {
+    const off = localStorage.getItem('hall.sound') !== '0';
+    try { localStorage.setItem('hall.sound', off ? '0' : '1'); } catch { /* yok */ }
+    e.currentTarget.textContent = off ? '🔇' : '🔊';
+  });
 
   const ray = new T.Raycaster(), ndc = new T.Vector2();
   let pulled = null;
@@ -474,7 +664,7 @@ export async function renderHall(view) {
     window.__hallLastHit = hit ? { name: hit.object === bodyMesh ? 'body' : frontMeshes.includes(hit.object) ? 'front' : hit.object.userData.caseIndex != null ? 'case' : 'other', id: hit.instanceId, d: hit.distance } : null;
     if (!hit) return;
     const o = hit.object;
-    if (o.userData.deskBook) { const b = state.books.find(x => x.id === o.userData.deskBook); if (b) openBookPopup(b, { color: spineHex(b) }); return; }
+    if (o.userData.deskBook) { const b = state.books.find(x => x.id === o.userData.deskBook); if (b) { sound('out'); openBookPopup(b, { color: spineHex(b) }); } return; }
     let it = null;
     if (o === bodyMesh && hit.instanceId != null) it = bookIndex[hit.instanceId];
     else if (frontMeshes.includes(o) && hit.instanceId != null) it = bookIndex[frontMeshes.indexOf(o) * PER + hit.instanceId];
@@ -482,7 +672,7 @@ export async function renderHall(view) {
     if (ci == null || ci < 0) return;
     const c = cases[ci];
     const camDist = Math.hypot(pos.x - c.group.position.x, pos.z - c.group.position.z);
-    if (!it || camDist > 3.0) { walkToCase(ci); return; }
+    if (!it || camDist > 3.0) { walkToCase(ci); sound('step'); return; }
     pullOut(it);
   }
   // Kitabı raftan çek, sonra bilgi kartını aç
@@ -506,8 +696,9 @@ export async function renderHall(view) {
       const step = now => { const t = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - t, 3); set(from + (to - from) * e); dirty = true; applyCam(); renderer.render(scene, camera); if (t < 1) requestAnimationFrame(step); else { pulled.anim = false; res(); } };
       requestAnimationFrame(step);
     });
+    sound('out');
     run(0, 1, 280).then(() => {
-      openBookPopup(it.b, { color: spineHex(it.b), onClose: () => run(1, 0, 260).then(() => { pulled = null; requestRender(); }) });
+      openBookPopup(it.b, { color: spineHex(it.b), onClose: () => { sound('in'); run(1, 0, 260).then(() => { pulled = null; requestRender(); }); } });
     });
   }
 
@@ -531,6 +722,7 @@ export async function renderHall(view) {
   requestRender();
 
   return () => {
+    document.querySelectorAll('.shelf-pop').forEach(x => x.remove());
     colorAbort = true;
     cancelAnimationFrame(raf);
     window.removeEventListener('resize', resize);
