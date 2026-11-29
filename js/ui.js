@@ -31,6 +31,7 @@ async function coverUrl(key) {
   urlCache.set(key, url);
   return url;
 }
+export const coverUrlOf = key => coverUrl(key);
 export function forgetCover(key) {
   const u = urlCache.get(key);
   if (u) URL.revokeObjectURL(u);
