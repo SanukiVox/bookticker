@@ -714,7 +714,7 @@ async function openEpub(stage, blob, book, { onLocation, onTap, start, onStuck }
 
   // ---- Kıvırarak çevirme (tek sayfa): parmak takip eder ----
   let curl = null, curlReady = null, curlBusy = false, pend = null;
-  const curlOk = () => flipOn() && !spreadNow;
+  const curlOk = () => flipOn();
   function curlBegin(dir, y) {
     if (!curlOk() || curlBusy || turning || flipping) return false;
     curlBusy = true;
@@ -728,9 +728,15 @@ async function openEpub(stage, blob, book, { onLocation, onTap, start, onStuck }
       try { await turnRaw(dir); } catch { /* yok */ }
       const B = rasterize();
       if (!B) { layer.remove(); return false; }
-      const { createCurl } = await import('../pagecurl.js');
-      curl = createCurl({ top: dir > 0 ? A.canvas : B.canvas, bottom: dir > 0 ? B.canvas : A.canvas, rect, mode: dir > 0 ? 'fwd' : 'back',
-        cornerY: y == null ? rect.height * 0.92 : (y - rect.top > rect.height / 2 ? rect.height : 0), host: stage.parentElement });
+      const { createCurl, createSpreadCurl } = await import('../pagecurl.js');
+      const cy = y == null ? rect.height * 0.92 : (y - rect.top > rect.height / 2 ? rect.height : 0);
+      if (spreadNow) {
+        // açılımı ikiye böl (sol/sağ sayfa)
+        const halfOf = (cv, side) => { const h = document.createElement('canvas'); h.width = Math.floor(cv.width / 2); h.height = cv.height; h.getContext('2d').drawImage(cv, side ? cv.width - h.width : 0, 0, h.width, h.height, 0, 0, h.width, h.height); return h; };
+        curl = createSpreadCurl({ L: halfOf(A.canvas, 0), R: halfOf(A.canvas, 1), nL: halfOf(B.canvas, 0), nR: halfOf(B.canvas, 1), rect, dir, cornerY: cy, host: stage.parentElement });
+      } else {
+        curl = createCurl({ top: dir > 0 ? A.canvas : B.canvas, bottom: dir > 0 ? B.canvas : A.canvas, rect, mode: dir > 0 ? 'fwd' : 'back', cornerY: cy, host: stage.parentElement });
+      }
       curl.dir = dir;
       layer.remove();
       if (pend) curl.move(pend[0], pend[1]);
@@ -743,7 +749,7 @@ async function openEpub(stage, blob, book, { onLocation, onTap, start, onStuck }
     const ok = await curlReady;
     if (!ok || !curl) { curl = null; pend = null; curlBusy = false; stage.querySelectorAll('.flip-wrap').forEach(x => x.remove()); return; }
     const c = curl, fast = dt < 300 && Math.abs(dx) > 30;
-    const complete = c.dir > 0 ? (c.progress() > 0.3 || (fast && dx < 0)) : (c.progress() < 0.7 || (fast && dx > 0));
+    const complete = (await import('../pagecurl.js')).shouldComplete(c, dx, fast);
     await c.finish(complete);
     if (!complete) { try { await turnRaw(-c.dir); } catch { /* yok */ } }
     c.destroy(); curl = null; pend = null; curlBusy = false;
@@ -1404,9 +1410,10 @@ async function openPdfPaged(stage, doc, pages, { onLocation, onTap, start, onAct
   const prev = () => { onActivity?.(); if (current > 1) show(spread() ? leftOf(current - 1) : current - 1, -1); };
 
   // ---------- Sayfa çevirme efekti (köşeden kıvrılma) ----------
-  const curlOn = () => wantCurl() && !spread() && zoom() === 1;
+  const curlOn = () => wantCurl() && zoom() === 1;
   let curl = null, busy = false;
   async function beginCurl(dir, cornerY) {
+    if (spread()) return beginSpreadCurl(dir, cornerY);
     const target = current + dir;
     if (busy || target < 1 || target > pages) return null;
     const cur = ready.get(current), other = ready.get(target);
@@ -1420,10 +1427,29 @@ async function openPdfPaged(stage, doc, pages, { onLocation, onTap, start, onAct
     shown.style.visibility = 'hidden';
     return c;
   }
+  // İki sayfa: yalnızca her iki tarafta da iki sayfalık açılım varsa (kapak tek başına)
+  async function beginSpreadCurl(dir, cornerY) {
+    if (busy || current <= 1 || current + 1 > pages) return null;
+    const target = current + 2 * dir;
+    if (target < 2 || target + 1 > pages) return null;
+    const L = ready.get(current), R = ready.get(current + 1), nL = ready.get(target), nR = ready.get(target + 1);
+    const shown = [...sheet.querySelectorAll('canvas')];
+    if (!L || !R || !nL || !nR || shown.length < 2) return null;
+    const a = shown[0].getBoundingClientRect(), b = shown[1].getBoundingClientRect();
+    const rect = { left: a.left, top: Math.min(a.top, b.top), width: b.right - a.left, height: Math.max(a.height, b.height) };
+    const { createSpreadCurl } = await import('../pagecurl.js');
+    busy = true;
+    const cy = cornerY == null ? rect.height * 0.92 : (cornerY - rect.top > rect.height / 2 ? rect.height : 0);
+    const c = createSpreadCurl({ L, R, nL, nR, rect, dir, cornerY: cy, host: stage });
+    c.target = target;
+    shown.forEach(x => { x.style.visibility = 'hidden'; });
+    return c;
+  }
+  const unhide = () => sheet.querySelectorAll('canvas').forEach(x => { x.style.visibility = ''; });
   async function endCurl(c, complete) {
     await c.finish(complete);
     if (complete) { onActivity?.(); await show(c.target); }
-    const shown = sheet.querySelector('canvas'); if (shown) shown.style.visibility = '';
+    unhide();
     c.destroy(); busy = false;
   }
   async function autoTurn(dir) {
@@ -1432,7 +1458,7 @@ async function openPdfPaged(stage, doc, pages, { onLocation, onTap, start, onAct
     if (!c) return dir > 0 ? next() : prev();
     await c.auto();
     onActivity?.(); await show(c.target);
-    const shown = sheet.querySelector('canvas'); if (shown) shown.style.visibility = '';
+    unhide();
     c.destroy(); busy = false;
   }
 
@@ -1455,8 +1481,7 @@ async function openPdfPaged(stage, doc, pages, { onLocation, onTap, start, onAct
     if (curl) {
       const c = curl; curl = null; swiped = true;
       const fast = dt < 300 && Math.abs(dx) > 30;
-      const complete = c.dir > 0 ? (c.progress() > 0.3 || (fast && dx < 0)) : (c.progress() < 0.7 || (fast && dx > 0));
-      endCurl(c, complete);
+      import('../pagecurl.js').then(m => endCurl(c, m.shouldComplete(c, dx, fast)));
       return;
     }
     if (zoom() > 1 || starting) return;
