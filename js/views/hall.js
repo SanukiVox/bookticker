@@ -495,7 +495,7 @@ export async function renderHall(view) {
     // ---- süs paravanı: kitaplık kolunun bittiği yerden L koltuğun ucuna kadar; çıtalı, rafçıklı, sarmaşıklı ----
     {
       const pv = new T.Group();
-      const z0 = -L + CD + NA * BAYW + 0.22, x0 = -W / 2 + 0.06, x1 = -0.45, len = x1 - x0, cx = (x0 + x1) / 2, H = 1.8;
+      const z0 = -L + CD + NA * BAYW + 0.22, x0 = -W / 2 + 0.06, x1 = 0.05, len = x1 - x0, cx = (x0 + x1) / 2, H = 2.35;
       pv.position.set(cx, 0, z0);
       // ayaklar ve kirişler
       for (const sx of [-1, 1]) box(0.05, H, 0.05, M.wood, sx * (len / 2 - 0.025), H / 2, 0, pv);
@@ -509,7 +509,7 @@ export async function renderHall(view) {
       pv.add(slats);
       // iki küçük raf ve biblolar
       const deco = [];
-      for (const [y, fromX, toX] of [[0.78, -len / 2 + 0.1, -0.05], [1.32, 0.1, len / 2 - 0.1]]) {
+      for (const [y, fromX, toX] of [[0.85, -len / 2 + 0.1, -0.05], [1.55, 0.1, len / 2 - 0.1]]) {
         const w = toX - fromX;
         box(w, 0.025, 0.2, M.shelf, (fromX + toX) / 2, y, 0.02, pv);
         deco.push({ y, fromX, toX });
@@ -531,7 +531,7 @@ export async function renderHall(view) {
       const greens = ['#4f7d45', '#5f8f4f', '#3f6b3a', '#6f9a58'];
       // dolanan iplikler: bir uçtan diğerine dalgalanarak, çıtaların önünden arkasına
       for (let k = 0; k < 3; k++) {
-        const yb = 0.25 + k * 0.5;
+        const yb = 0.25 + k * 0.65;
         for (let t = 0; t < 1; t += 0.012) {
           const x = -len / 2 + 0.05 + t * (len - 0.1), y = yb + Math.sin(t * 9 + k) * 0.18 + t * 0.25, z = Math.cos(t * 26 + k) * 0.035;
           if (y > H - 0.05) continue;
@@ -544,7 +544,7 @@ export async function renderHall(view) {
         for (let i = 0; i < n; i++) leaves.push([x + Math.sin(i * 0.9) * 0.03, H - 0.06 - i * 0.045, 0.04 + (rnd() - 0.5) * 0.03, rnd()]);
       }
       // ayaktan yükselen sarmaşık
-      for (let i = 0; i < 40; i++) leaves.push([-len / 2 + 0.03 + Math.sin(i * 0.7) * 0.04, 0.1 + i * 0.042, Math.cos(i * 0.7) * 0.04, rnd()]);
+      for (let i = 0; i < 52; i++) leaves.push([-len / 2 + 0.03 + Math.sin(i * 0.7) * 0.04, 0.1 + i * 0.042, Math.cos(i * 0.7) * 0.04, rnd()]);
       const iv = new T.InstancedMesh(leafGeo, leafM, leaves.length);
       const q = new T.Quaternion(), e = new T.Euler(), v = new T.Vector3(), sc = new T.Vector3();
       leaves.forEach(([x, y, z, r], i) => {
