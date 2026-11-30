@@ -286,7 +286,7 @@ export async function renderHall(view) {
       <a class="icon-btn" href="#/" aria-label="Geri"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></a>
       <b id="hall-title">Çalışma Odası</b>
       <button class="icon-btn" id="hall-gm" aria-label="Görüntü kipi" title="Gerçekçi / Akıcı" style="font-size:17px">${(localStorage.getItem('hall.gmode') || 'real') === 'fast' ? '⚡' : '✨'}</button>
-      <button class="icon-btn" id="hall-walk" aria-label="Avatarla dolaş" title="Avatarla dolaş" style="font-size:18px">🚶</button>
+      <button class="icon-btn" id="hall-walk" aria-label="Puhu ile gez" title="Puhu ile gez" style="font-size:18px">🦉</button>
       <button class="icon-btn" id="hall-amb" aria-label="Okuma sesleri ve müzik" style="font-size:18px">🎵</button>
       <button class="icon-btn" id="hall-snd" aria-label="Ses" style="font-size:18px">${localStorage.getItem('hall.sound') === '0' ? '🔇' : '🔊'}</button>
       <div class="seg mini">${Object.entries(MODES).map(([k, l]) => `<button class="${k === mode ? 'on' : ''}" data-mode="${k}">${l}</button>`).join('')}</div>
@@ -1581,21 +1581,39 @@ export async function renderHall(view) {
   // ---------- Avatar: oklarla (ya da klavyeyle) evin içinde yürü ----------
   let walk = false, walkMoving = false, colliders = null, lastT = 0, legPhase = 0;
   const A = new T.Vector3(), keys = { up: 0, down: 0, left: 0, right: 0 };
+  // Maskot: Puhu — kitap okuyan tombul baykuş (yuvarlak gözlük, atkı, koltuğunun altında kitap)
   const avatar = (() => {
-    const g = new T.Group(), std = o => keep(new T.MeshStandardMaterial(o));
-    const skin = std({ color: '#d9a07a', roughness: 0.6 }), hood = std({ color: '#7b3f61', roughness: 0.85 }), jeans = std({ color: '#3b4a63', roughness: 0.8 }),
-      shoe = std({ color: '#f4f2ee', roughness: 0.5 }), hair = std({ color: '#5a3b26', roughness: 0.8 });
-    const cap = (r2, len, m, x, y, z, par = g) => { const o = new T.Mesh(keep(new T.CapsuleGeometry(r2, len, 4, 12)), m); o.position.set(x, y, z); par.add(o); return o; };
-    const limb = (x, y, par) => { const j = new T.Group(); j.position.set(x, y, 0); par.add(j); return j; };
-    const legs = [-1, 1].map(sx => { const j = limb(sx * 0.1, 0.92, g); cap(0.075, 0.68, jeans, 0, -0.44, 0, j); const sh = new T.Mesh(keep(new T.BoxGeometry(0.12, 0.08, 0.26)), shoe); sh.position.set(0, -0.86, -0.05); j.add(sh); return j; });
-    const torso = cap(0.17, 0.42, hood, 0, 1.2, 0); torso.scale.set(1.15, 1, 0.75);
-    const arms = [-1, 1].map(sx => { const j = limb(sx * 0.24, 1.42, g); cap(0.055, 0.5, hood, 0, -0.3, 0, j); cap(0.045, 0.06, skin, 0, -0.62, 0, j); return j; });
-    cap(0.06, 0.06, skin, 0, 1.56, 0);
-    const head = new T.Mesh(keep(new T.SphereGeometry(0.12, 20, 14)), skin); head.scale.set(0.95, 1.12, 1); head.position.set(0, 1.71, 0); g.add(head);
-    const hr = new T.Mesh(keep(new T.SphereGeometry(0.127, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.55)), hair); hr.position.set(0, 1.74, 0.01); hr.rotation.x = 0.25; g.add(hr);
-    const hoodB = cap(0.12, 0.08, hood, 0, 1.55, 0.13); hoodB.rotation.x = 0.6;
-    for (const sx of [-1, 1]) { const e = new T.Mesh(keep(new T.SphereGeometry(0.014, 8, 6)), std({ color: '#1d1d1f' })); e.position.set(sx * 0.042, 1.73, -0.112); g.add(e); }
-    g.userData = { legs, arms }; g.visible = false; scene.add(g); return g;
+    const g = new T.Group(), body = new T.Group(); g.add(body);
+    const std = o => keep(new T.MeshStandardMaterial(o));
+    const feather = std({ color: '#b98557', roughness: 0.85 }), belly = std({ color: '#f1dcb8', roughness: 0.9 }), dark = std({ color: '#7a5233', roughness: 0.8 }),
+      white = std({ color: '#ffffff', roughness: 0.3 }), pupil = std({ color: '#1d1b1a', roughness: 0.2 }), beak = std({ color: '#f0a83c', roughness: 0.5 }),
+      scarf = std({ color: '#7b3f61', roughness: 0.9 }), cheek = std({ color: '#f2a3a0', roughness: 0.9, transparent: true, opacity: 0.7 });
+    const sph = (r2, m, x, y, z, sx = 1, sy = 1, sz = 1, par = body) => { const o = new T.Mesh(keep(new T.SphereGeometry(r2, 28, 20)), m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); par.add(o); return o; };
+    sph(0.3, feather, 0, 0.42, 0, 1, 1.12, 0.95);                       // gövde (yuvarlak)
+    sph(0.22, belly, 0, 0.38, -0.12, 1, 1.15, 0.6);                     // göğüs
+    for (let i = 0; i < 3; i++) for (let k = -1; k <= 1; k++) { const v = new T.Mesh(keep(new T.ConeGeometry(0.025, 0.04, 4)), dark); v.position.set(k * 0.07 + (i % 2) * 0.035, 0.46 - i * 0.08, -0.255 + Math.abs(k) * 0.02); v.rotation.x = Math.PI; body.add(v); }
+    const head = new T.Group(); head.position.set(0, 0.84, 0); body.add(head);
+    sph(0.25, feather, 0, 0, 0, 1.12, 0.92, 1, head);
+    for (const sx of [-1, 1]) {                                          // kulak tüyleri
+      const t = new T.Mesh(keep(new T.ConeGeometry(0.06, 0.16, 12)), feather); t.position.set(sx * 0.17, 0.22, 0.02); t.rotation.z = -sx * 0.4; head.add(t);
+      sph(0.1, belly, sx * 0.1, 0.01, -0.17, 1, 1, 0.45, head);         // göz çevresi
+      const eye = sph(0.07, white, sx * 0.1, 0.02, -0.215, 1, 1, 0.6, head); void eye;
+      sph(0.038, pupil, sx * 0.095, 0.015, -0.252, 1, 1, 0.5, head);
+      sph(0.012, white, sx * 0.083, 0.035, -0.268, 1, 1, 0.5, head);     // göz parıltısı
+      const rim = new T.Mesh(keep(new T.TorusGeometry(0.085, 0.009, 8, 32)), M.brass); rim.position.set(sx * 0.1, 0.02, -0.27); head.add(rim);
+      sph(0.035, cheek, sx * 0.19, -0.08, -0.17, 1, 0.6, 0.4, head);
+    }
+    const bridge = new T.Mesh(keep(new T.CylinderGeometry(0.006, 0.006, 0.04, 6)), M.brass); bridge.rotation.z = Math.PI / 2; bridge.position.set(0, 0.03, -0.272); head.add(bridge);
+    const bk = new T.Mesh(keep(new T.ConeGeometry(0.035, 0.09, 12)), beak); bk.position.set(0, -0.06, -0.255); bk.rotation.x = -Math.PI / 2 - 0.5; head.add(bk);
+    const sc = new T.Mesh(keep(new T.TorusGeometry(0.2, 0.05, 12, 32)), scarf); sc.rotation.x = Math.PI / 2; sc.position.y = 0.66; sc.scale.set(1.15, 1, 1); body.add(sc);
+    const tail = new T.Mesh(keep(new T.BoxGeometry(0.1, 0.22, 0.03)), scarf); tail.position.set(0.12, 0.52, -0.22); tail.rotation.z = 0.2; body.add(tail);
+    const wings = [-1, 1].map(sx => { const j = new T.Group(); j.position.set(sx * 0.27, 0.58, 0.02); body.add(j); const w = sph(0.11, dark, 0, -0.15, 0, 0.45, 1.3, 0.85, j); w.rotation.z = sx * 0.15; return j; });
+    // sol kanadın altında kitap
+    const book = new T.Group(); book.position.set(-0.3, 0.36, 0); book.rotation.set(0, 0, 0.12); body.add(book);
+    const cv = std({ color: '#2f6aa1', roughness: 0.6 });
+    const bb = new T.Mesh(keep(new T.BoxGeometry(0.05, 0.2, 0.15)), [cv, cv, cv, cv, M.pages, M.pages]); book.add(bb);
+    const feet = [-1, 1].map(sx => { const f = new T.Group(); f.position.set(sx * 0.1, 0.05, -0.04); g.add(f); for (const dx of [-0.03, 0, 0.03]) sph(0.028, beak, dx, 0, -0.04, 0.8, 0.5, 1.6, f); return f; });
+    g.userData = { body, head, wings, feet }; g.visible = false; scene.add(g); return g;
   })();
   const fwd = () => new T.Vector3(Math.sin(yaw), 0, -Math.cos(yaw));
   const visDeepW = x => { for (; x; x = x.parent) if (!x.visible) return false; return true; };
@@ -1615,7 +1633,7 @@ export async function renderHall(view) {
   const wray = new T.Raycaster();
   function blocked(from, dir, dist) {
     colliders ||= buildColliders();
-    for (const h of [0.45, 1.15]) for (const a of [0, 0.45, -0.45]) {
+    for (const h of [0.3, 0.75]) for (const a of [0, 0.45, -0.45]) {
       const d = dir.clone().applyAxisAngle(new T.Vector3(0, 1, 0), a);
       wray.set(new T.Vector3(from.x, from.y + h, from.z), d); wray.far = dist + 0.28;
       if (wray.intersectObjects(colliders, false).length) return true;
@@ -1633,20 +1651,27 @@ export async function renderHall(view) {
       else for (const ax of ['x', 'z']) { const s1 = new T.Vector3(); s1[ax] = step[ax]; if (Math.abs(s1[ax]) > 1e-4 && !blocked(A, s1.clone().normalize(), Math.abs(s1[ax]))) { A.add(s1); break; } }
       legPhase += dt * 9 * mv; dirty = true;
     }
-    const sw = walkMoving && mv ? Math.sin(legPhase) * 0.55 : 0;
-    avatar.userData.legs.forEach((l, i) => { l.rotation.x = i ? sw : -sw; });
-    avatar.userData.arms.forEach((l, i) => { l.rotation.x = i ? -sw * 0.8 : sw * 0.8; });
+    // paytak paytak yürüyüş: sağa sola yalpalar, zıplar, kanat çırpar, ayaklar sırayla
+    const U = avatar.userData, on = walkMoving && mv, ph = legPhase;
+    U.body.rotation.z = on ? Math.sin(ph) * 0.12 : 0; U.body.position.y = on ? Math.abs(Math.sin(ph)) * 0.05 : 0;
+    U.wings.forEach((w, i) => { w.rotation.z = on ? (i ? -1 : 1) * (0.1 + Math.abs(Math.sin(ph * 2)) * 0.35) : 0; });
+    U.feet.forEach((f, i) => { f.position.y = 0.05 + (on ? Math.max(0, Math.sin(ph + i * Math.PI)) * 0.06 : 0); });
+    if (walkMoving) { clearTimeout(owlLook); U.head.rotation.y = turn ? -turn * 0.25 : 0; wasMoving = true; }
+    else if (wasMoving) { wasMoving = false; clearTimeout(owlLook); owlLook = setTimeout(() => lookBack(0), 1200); }
     if (!walkMoving) lastT = 0;
   }
+  // durunca baykuş gibi başını arkaya, sana çevirir
+  let owlLook = 0, wasMoving = false;
+  function lookBack(i) { if (!walk || walkMoving) return; const h = avatar.userData.head; h.rotation.y = Math.PI * 0.85 * Math.min(1, (i + 1) / 8); dirty = true; requestRender(); if (i < 7) owlLook = setTimeout(() => lookBack(i + 1), 30); }
   function walkCam() {
     avatar.position.copy(A); avatar.rotation.y = -yaw;
-    const head = A.clone().setY(A.y + 1.55), back = fwd().multiplyScalar(-1);
-    back.y = 0.32; back.normalize();
+    const head = A.clone().setY(A.y + 1.0), back = fwd().multiplyScalar(-1);
+    back.y = 0.55; back.normalize();
     colliders ||= buildColliders();
-    wray.set(head, back); wray.far = 2.4;
-    const hit = wray.intersectObjects(colliders, false)[0], d = hit ? Math.max(0.3, hit.distance - 0.2) : 2.4;
+    wray.set(head, back); wray.far = 2.3;
+    const hit = wray.intersectObjects(colliders, false)[0], d = hit ? Math.max(0.3, hit.distance - 0.2) : 2.3;
     pos.copy(head).addScaledVector(back, d);
-    avatar.visible = d > 0.7;
+    avatar.visible = d > 0.55;
   }
   function setWalk(on) {
     walk = on; walkMoving = false; Object.keys(keys).forEach(k => { keys[k] = 0; });
@@ -1656,12 +1681,12 @@ export async function renderHall(view) {
       const fy = FLOOR_Y[curFloor]; A.set(pos.x, fy, pos.z);
       colliders = null; atBay = -1; onLadder = false; setNav(false); curView = null;
       $$('[data-view]', view).forEach(b => b.classList.remove('on'));
-      pitch = -0.12; avatar.visible = true;
+      pitch = -0.3; avatar.visible = true; avatar.userData.head.rotation.y = 0; owlLook = setTimeout(() => lookBack(0), 900);
       $('#hall-hint', view)?.classList.add('gone');
     } else { avatar.visible = false; }
     requestRender();
   }
-  $('#hall-walk', view).addEventListener('click', () => { if (anim) return; setWalk(!walk); if (walk) toast('🚶 Oklarla yürü · kaydırarak etrafına bak · katlar için 🪜 / 🛗'); });
+  $('#hall-walk', view).addEventListener('click', () => { if (anim) return; setWalk(!walk); if (walk) toast('🦉 Puhu seninle! Oklarla gezdir · kaydırarak bak · katlar için 🪜 / 🛗'); });
   const padDown = k => { keys[k] = 1; walkMoving = true; lastT = 0; requestRender(); };
   $$('#hall-pad [data-k]', view).forEach(b => {
     b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); padDown(b.dataset.k); });
