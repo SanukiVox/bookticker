@@ -268,7 +268,10 @@ const V = { garden: { p: [-3.3, 1.6, 2.5], yaw: -0.78, pitch: -0.14 }, lib: { p:
   kitchen: { p: [0.4, 5.4, 0.9], yaw: Math.PI - 0.2, pitch: -0.12 }, terrace: { p: [2.2, 5.4, 5.9], yaw: -2.36, pitch: -0.05 }, wc1: { p: [3.15, 5.4, 2.2], yaw: 2.5, pitch: -0.1 },
   // 2. kat (zemin + 7,6 m)
   f2hall: { p: [4.15, 9.2, 1.0], yaw: -1.13, pitch: -0.02 }, master: { p: [1.5, 9.2, -1.4], yaw: -1.25, pitch: -0.12 }, dressing: { p: [-0.35, 9.2, 1.0], yaw: -1.15, pitch: -0.12 },
-  ensuite: { p: [-1.2, 9.2, 1.95], yaw: Math.PI, pitch: -0.15 }, guest: { p: [2.9, 9.2, 2.5], yaw: -2.68, pitch: -0.12 }, bath2: { p: [3.75, 9.2, 2.35], yaw: 2.3, pitch: -0.12 } };
+  ensuite: { p: [-1.2, 9.2, 1.95], yaw: Math.PI, pitch: -0.15 }, guest: { p: [2.9, 9.2, 2.5], yaw: -2.68, pitch: -0.12 }, bath2: { p: [3.75, 9.2, 2.35], yaw: 2.3, pitch: -0.12 },
+  // çatı terası (zemin + 11,4 m)
+  roofLounge: { p: [1.8, 13.0, -0.7], yaw: -0.67, pitch: -0.12 }, roofBar: { p: [0.6, 13.0, -0.4], yaw: -2.6, pitch: -0.08 },
+  roofView: { p: [0.5, 13.0, 4.55], yaw: Math.PI, pitch: -0.12 }, roofDeck: { p: [1.0, 13.0, 3.7], yaw: -1.95, pitch: -0.15 } };
 
 export async function renderHall(view) {
   let mode = localStorage.getItem(LS_MODE) || 'genre';
@@ -1066,8 +1069,8 @@ export async function renderHall(view) {
     buildLeads();
     world.add(buildRoom());
     HS = buildHouse({ T, M, box, cyl, keep, canvasTex, pillowGeo, woodMat, weaveN, planksCanvas, phase, PH, W: ROOMW, CEIL });
-    world.add(HS.lower, HS.core, HS.f1, HS.f2, HS.fac, HS.out);
-    for (const hg of [HS.lower, HS.core, HS.f1, HS.f2]) hg.traverse(o => { if (o.isMesh && o.userData.spot && !pick.includes(o)) pick.push(o); });
+    world.add(HS.lower, HS.core, HS.f1, HS.f2, HS.fac, HS.out, HS.roof);
+    for (const hg of [HS.lower, HS.core, HS.f1, HS.f2, HS.roof]) hg.traverse(o => { if (o.isMesh && o.userData.spot && !pick.includes(o)) pick.push(o); });
     bayFrames().forEach((f, i) => { const g = buildBay(f, i); world.add(g); bays.push({ group: g, f }); });
     ladder = buildLadder(); world.add(ladder);
     const lp = ladderPose(NA + Math.floor(NS / 2)); if (lp) { ladder.position.copy(lp.p); ladder.quaternion.copy(lp.q); }
@@ -1353,12 +1356,12 @@ export async function renderHall(view) {
   let curView = 'lib', curFloor = 'lower';
   const ZG = zoneGraph(ROOMW, DOOR);
   // ---- katlar: yalnız bulunulan kat çizilir (çekirdek: merdiven boşluğu + asansör her zaman) ----
-  const HP = LOWER(ROOMW), FLOOR_Y = { lower: 0, f1: HP.UP, f2: 2 * HP.UP }, ORDER = ['lower', 'f1', 'f2'];
-  const TITLE = { lower: 'Çalışma Odası', f1: '1. Kat', f2: '2. Kat' }, HOME = { lower: 'hall', f1: 'f1entry', f2: 'f2hall' };
-  const floorOf = p => { const y = p.y ?? 1.6; return y > 2 * HP.UP + 0.4 ? 'f2' : y > HP.UP + 0.4 ? 'f1' : 'lower'; };
+  const HP = LOWER(ROOMW), FLOOR_Y = { lower: 0, f1: HP.UP, f2: 2 * HP.UP, roof: 3 * HP.UP }, ORDER = ['lower', 'f1', 'f2', 'roof'];
+  const TITLE = { lower: 'Çalışma Odası', f1: '1. Kat', f2: '2. Kat', roof: 'Çatı Terası' }, HOME = { lower: 'hall', f1: 'f1entry', f2: 'f2hall', roof: 'roofLounge' };
+  const floorOf = p => { const y = p.y ?? 1.6; return y > 3 * HP.UP + 0.4 ? 'roof' : y > 2 * HP.UP + 0.4 ? 'f2' : y > HP.UP + 0.4 ? 'f1' : 'lower'; };
   function applyFloorVis(f) {
     if (!world || !HS) return;
-    for (const c of world.children) c.visible = c === HS.f1 ? f === 'f1' : c === HS.f2 ? f === 'f2' : (c === HS.out || c === HS.fac) ? f !== 'lower' : (c === HS.lower || c === HS.core) ? true : f === 'lower';
+    for (const c of world.children) c.visible = c === HS.f1 ? f === 'f1' : c === HS.f2 ? f === 'f2' : c === HS.roof ? f === 'roof' : (c === HS.out || c === HS.fac) ? f !== 'lower' : (c === HS.lower || c === HS.core) ? true : f === 'lower';
     HS.lower.traverse(o => { if (o.isLight) o.visible = f === 'lower'; });
   }
   function setFloor(f) {
@@ -1422,6 +1425,7 @@ export async function renderHall(view) {
   const BAR = {
     lower: [['lib', '📚', 'Kitaplık'], ['desk', '🪑', 'Masa'], ['sofa', '🛋', 'Koltuk'], ['garden', '🌿', 'Bahçe'], ['hall', '🚪', 'Hol'], ['bath', '🛁', 'Banyo']],
     f1: [['f1entry', '🚪', 'Giriş'], ['living', '🛋', 'Oturma'], ['dining', '🍽', 'Yemek'], ['kitchen', '🍳', 'Mutfak'], ['terrace', '🌿', 'Teras'], ['wc1', '🚻', 'WC']],
+    roof: [['roofLounge', '🛋', 'Lounge'], ['roofBar', '🍸', 'Bar'], ['roofView', '🌄', 'Manzara'], ['roofDeck', '♨️', 'Jakuzi']],
     f2: [['f2hall', '🚪', 'Hol'], ['master', '🛏', 'Ebeveyn'], ['dressing', '👗', 'Giyinme'], ['ensuite', '🛁', 'Banyo'], ['guest', '🛌', 'Misafir'], ['bath2', '🚿', 'Ortak banyo']],
   };
   function renderBar() {
@@ -1584,7 +1588,7 @@ export async function renderHall(view) {
     if (o.userData.spot) goView(o.userData.spot);
   }
   // Asansör: kabine gir, kat seç (henüz yapılmamış katlar "yakında")
-  const FLOORS = [['lower', 'Alt kat', 'Çalışma odası · kış bahçesi · banyo', true], ['f1', '1. kat', 'Giriş · mutfak · oturma odası · bahçe terası', true], ['f2', '2. kat', 'Ebeveyn odası · giyinme · banyo · misafir odası', true], ['roof', '3. kat', 'Kapalı cam teras', false]];
+  const FLOORS = [['lower', 'Alt kat', 'Çalışma odası · kış bahçesi · banyo', true], ['f1', '1. kat', 'Giriş · mutfak · oturma odası · bahçe terası', true], ['f2', '2. kat', 'Ebeveyn odası · giyinme · banyo · misafir odası', true], ['roof', 'Çatı terası', 'Kapalı cam köşk · bar · jakuzili güverte', true]];
   function openLift() {
     curView = null; atBay = -1; setNav(false);
     walkTo(liftV(curFloor), null, 900);
