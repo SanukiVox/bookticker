@@ -286,6 +286,7 @@ export async function renderHall(view) {
       <a class="icon-btn" href="#/" aria-label="Geri"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></a>
       <b id="hall-title">Çalışma Odası</b>
       <button class="icon-btn" id="hall-gm" aria-label="Görüntü kipi" title="Gerçekçi / Akıcı" style="font-size:17px">${(localStorage.getItem('hall.gmode') || 'real') === 'fast' ? '⚡' : '✨'}</button>
+      <button class="icon-btn" id="hall-walk" aria-label="Avatarla dolaş" title="Avatarla dolaş" style="font-size:18px">🚶</button>
       <button class="icon-btn" id="hall-amb" aria-label="Okuma sesleri ve müzik" style="font-size:18px">🎵</button>
       <button class="icon-btn" id="hall-snd" aria-label="Ses" style="font-size:18px">${localStorage.getItem('hall.sound') === '0' ? '🔇' : '🔊'}</button>
       <div class="seg mini">${Object.entries(MODES).map(([k, l]) => `<button class="${k === mode ? 'on' : ''}" data-mode="${k}">${l}</button>`).join('')}</div>
@@ -299,6 +300,9 @@ export async function renderHall(view) {
     </div>
     <a class="hall-flat" href="#/shelf" aria-label="Düz raflar">▤</a>
     <div class="hall-fade" id="hall-fade"></div>
+    <div class="hall-pad" id="hall-pad" hidden>
+      <button data-k="up" aria-label="İleri">▲</button><button data-k="left" aria-label="Sola dön">◀</button><button data-k="right" aria-label="Sağa dön">▶</button><button data-k="down" aria-label="Geri">▼</button>
+    </div>
     <div class="hall-load" id="hall-load">Oda hazırlanıyor…</div>
   </div>`;
   try { T = await import('../../vendor/three.module.min.js'); }
@@ -1359,18 +1363,19 @@ export async function renderHall(view) {
     }
     if (inertia && !dragging) { yaw += inertia; inertia *= 0.92; if (Math.abs(inertia) < 0.0002) inertia = 0; dirty = true; }
     if (pulled) dirty = true;
+    if (walk && !anim) stepWalk(now);
     if (dirty) {
-      dirty = false; applyCam();
-      if (dragging || anim || inertia || ladderAnim || pinch) { setRes(true); setMotion(true); }
+      dirty = false; if (walk && !anim) walkCam(); applyCam();
+      if (dragging || anim || inertia || ladderAnim || pinch || walkMoving) { setRes(true); setMotion(true); }
       const t0 = performance.now(); renderer.render(scene, camera); const dt = performance.now() - t0;
       if (dragging || anim) watchSpeed(now);
       void dt;
       scheduleFinal();
     }
-    if (anim || inertia || ladderAnim || pulled?.anim) raf = requestAnimationFrame(loop);
+    if (anim || inertia || ladderAnim || pulled?.anim || walkMoving) raf = requestAnimationFrame(loop);
   }
   const angDiff = (a, b) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d; };
-  function goTo(to, yaw1, p1, ms = 900, done) { anim = { from: pos.clone(), to, yaw0: yaw, yaw1: angDiff(yaw, yaw1), p0: pitch, p1, t0: performance.now(), ms, done }; requestRender(); }
+  function goTo(to, yaw1, p1, ms = 900, done) { if (walk) setWalk(false); anim = { from: pos.clone(), to, yaw0: yaw, yaw1: angDiff(yaw, yaw1), p0: pitch, p1, t0: performance.now(), ms, done }; requestRender(); }
   const setNav = on => { $('.hall-bar', view).classList.toggle('compact', on); $$('.hall-nav', view).forEach(x => { x.hidden = !on; }); $('#hall-climb', view).hidden = !on; if (!on) { const cb = $('#hall-climb', view); cb.textContent = '🪜 Çık'; } };
   let curView = 'lib', curFloor = 'lower';
   const ZG = zoneGraph(ROOMW, DOOR);
@@ -1385,7 +1390,7 @@ export async function renderHall(view) {
   }
   function setFloor(f) {
     if (f === curFloor) return;
-    curFloor = f; applyFloorVis(f);
+    curFloor = f; applyFloorVis(f); colliders = null;
     const tt = $('#hall-title', view); if (tt) tt.textContent = TITLE[f];
     renderBar(); refreshShadows(); requestRender(); setTimeout(warmUp, 80);
   }
@@ -1573,6 +1578,103 @@ export async function renderHall(view) {
     toast(gmode === 'fast' ? '⚡ Akıcı: sade ışık, en hızlı' : '✨ Gerçekçi: durunca gölgeli ve ışıklı');
     if (gmode === 'real' && !composer) location.reload(); else { motion = null; setMotion(false); setRes(gmode === 'fast'); requestRender(); }
   });
+  // ---------- Avatar: oklarla (ya da klavyeyle) evin içinde yürü ----------
+  let walk = false, walkMoving = false, colliders = null, lastT = 0, legPhase = 0;
+  const A = new T.Vector3(), keys = { up: 0, down: 0, left: 0, right: 0 };
+  const avatar = (() => {
+    const g = new T.Group(), std = o => keep(new T.MeshStandardMaterial(o));
+    const skin = std({ color: '#d9a07a', roughness: 0.6 }), hood = std({ color: '#7b3f61', roughness: 0.85 }), jeans = std({ color: '#3b4a63', roughness: 0.8 }),
+      shoe = std({ color: '#f4f2ee', roughness: 0.5 }), hair = std({ color: '#5a3b26', roughness: 0.8 });
+    const cap = (r2, len, m, x, y, z, par = g) => { const o = new T.Mesh(keep(new T.CapsuleGeometry(r2, len, 4, 12)), m); o.position.set(x, y, z); par.add(o); return o; };
+    const limb = (x, y, par) => { const j = new T.Group(); j.position.set(x, y, 0); par.add(j); return j; };
+    const legs = [-1, 1].map(sx => { const j = limb(sx * 0.1, 0.92, g); cap(0.075, 0.68, jeans, 0, -0.44, 0, j); const sh = new T.Mesh(keep(new T.BoxGeometry(0.12, 0.08, 0.26)), shoe); sh.position.set(0, -0.86, -0.05); j.add(sh); return j; });
+    const torso = cap(0.17, 0.42, hood, 0, 1.2, 0); torso.scale.set(1.15, 1, 0.75);
+    const arms = [-1, 1].map(sx => { const j = limb(sx * 0.24, 1.42, g); cap(0.055, 0.5, hood, 0, -0.3, 0, j); cap(0.045, 0.06, skin, 0, -0.62, 0, j); return j; });
+    cap(0.06, 0.06, skin, 0, 1.56, 0);
+    const head = new T.Mesh(keep(new T.SphereGeometry(0.12, 20, 14)), skin); head.scale.set(0.95, 1.12, 1); head.position.set(0, 1.71, 0); g.add(head);
+    const hr = new T.Mesh(keep(new T.SphereGeometry(0.127, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.55)), hair); hr.position.set(0, 1.74, 0.01); hr.rotation.x = 0.25; g.add(hr);
+    const hoodB = cap(0.12, 0.08, hood, 0, 1.55, 0.13); hoodB.rotation.x = 0.6;
+    for (const sx of [-1, 1]) { const e = new T.Mesh(keep(new T.SphereGeometry(0.014, 8, 6)), std({ color: '#1d1d1f' })); e.position.set(sx * 0.042, 1.73, -0.112); g.add(e); }
+    g.userData = { legs, arms }; g.visible = false; scene.add(g); return g;
+  })();
+  const fwd = () => new T.Vector3(Math.sin(yaw), 0, -Math.cos(yaw));
+  const visDeepW = x => { for (; x; x = x.parent) if (!x.visible) return false; return true; };
+  function buildColliders() {
+    const fy = FLOOR_Y[curFloor], out = [], bb = new T.Box3();
+    scene.traverse(o => {
+      if (!(o.isMesh) || o === avatar || !visDeepW(o)) return;
+      for (let q = o; q; q = q.parent) if (q === avatar) return;
+      if (o.isInstancedMesh && o.count > 120) return;
+      const m = o.material; if (m?.side === T.BackSide || m?.isMeshBasicMaterial && !m.map) return;
+      bb.setFromObject(o);
+      if (bb.max.y - bb.min.y < 0.06 || bb.max.y < fy + 0.22 || bb.min.y > fy + 1.9) return;
+      out.push(o);
+    });
+    return out;
+  }
+  const wray = new T.Raycaster();
+  function blocked(from, dir, dist) {
+    colliders ||= buildColliders();
+    for (const h of [0.45, 1.15]) for (const a of [0, 0.45, -0.45]) {
+      const d = dir.clone().applyAxisAngle(new T.Vector3(0, 1, 0), a);
+      wray.set(new T.Vector3(from.x, from.y + h, from.z), d); wray.far = dist + 0.28;
+      if (wray.intersectObjects(colliders, false).length) return true;
+    }
+    return false;
+  }
+  function stepWalk(now) {
+    const dt = Math.min(0.05, lastT ? (now - lastT) / 1000 : 0.016); lastT = now;
+    const turn = keys.right - keys.left, mv = keys.up - keys.down;
+    walkMoving = !!(turn || mv);
+    if (turn) { yaw += turn * 2.1 * dt; dirty = true; }
+    if (mv) {
+      const step = fwd().multiplyScalar(mv * 1.6 * dt), len = step.length(), dir = step.clone().normalize();
+      if (!blocked(A, dir, len)) A.add(step);
+      else for (const ax of ['x', 'z']) { const s1 = new T.Vector3(); s1[ax] = step[ax]; if (Math.abs(s1[ax]) > 1e-4 && !blocked(A, s1.clone().normalize(), Math.abs(s1[ax]))) { A.add(s1); break; } }
+      legPhase += dt * 9 * mv; dirty = true;
+    }
+    const sw = walkMoving && mv ? Math.sin(legPhase) * 0.55 : 0;
+    avatar.userData.legs.forEach((l, i) => { l.rotation.x = i ? sw : -sw; });
+    avatar.userData.arms.forEach((l, i) => { l.rotation.x = i ? -sw * 0.8 : sw * 0.8; });
+    if (!walkMoving) lastT = 0;
+  }
+  function walkCam() {
+    avatar.position.copy(A); avatar.rotation.y = -yaw;
+    const head = A.clone().setY(A.y + 1.55), back = fwd().multiplyScalar(-1);
+    back.y = 0.32; back.normalize();
+    colliders ||= buildColliders();
+    wray.set(head, back); wray.far = 2.4;
+    const hit = wray.intersectObjects(colliders, false)[0], d = hit ? Math.max(0.3, hit.distance - 0.2) : 2.4;
+    pos.copy(head).addScaledVector(back, d);
+    avatar.visible = d > 0.7;
+  }
+  function setWalk(on) {
+    walk = on; walkMoving = false; Object.keys(keys).forEach(k => { keys[k] = 0; });
+    $('#hall-pad', view).hidden = !on; $('#hall-walk', view).classList.toggle('on', on);
+    view.querySelector('.hall').classList.toggle('walking', on);
+    if (on) {
+      const fy = FLOOR_Y[curFloor]; A.set(pos.x, fy, pos.z);
+      colliders = null; atBay = -1; onLadder = false; setNav(false); curView = null;
+      $$('[data-view]', view).forEach(b => b.classList.remove('on'));
+      pitch = -0.12; avatar.visible = true;
+      $('#hall-hint', view)?.classList.add('gone');
+    } else { avatar.visible = false; }
+    requestRender();
+  }
+  $('#hall-walk', view).addEventListener('click', () => { if (anim) return; setWalk(!walk); if (walk) toast('🚶 Oklarla yürü · kaydırarak etrafına bak · katlar için 🪜 / 🛗'); });
+  const padDown = k => { keys[k] = 1; walkMoving = true; lastT = 0; requestRender(); };
+  $$('#hall-pad [data-k]', view).forEach(b => {
+    b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); padDown(b.dataset.k); });
+    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, () => { keys[b.dataset.k] = 0; });
+  });
+  const KEYMAP = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
+  const onKey = e => {
+    const k = KEYMAP[e.code]; if (!k || !view.isConnected || /INPUT|TEXTAREA/.test(document.activeElement?.tagName || '')) return;
+    if (e.type === 'keydown' && !walk) setWalk(true);
+    if (!walk) return;
+    e.preventDefault(); if (e.type === 'keydown') padDown(k); else keys[k] = 0;
+  };
+  window.addEventListener('keydown', onKey); window.addEventListener('keyup', onKey);
   $('#hall-amb', view).addEventListener('click', () => import('../ambience.js').then(AM => AM.openAmbience()));
   $('#hall-snd', view).addEventListener('click', e => {
     const off = localStorage.getItem('hall.sound') !== '0';
@@ -1704,6 +1806,7 @@ export async function renderHall(view) {
     colorAbort = true;
     cancelAnimationFrame(raf);
     window.removeEventListener('resize', resize);
+    window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKey);
     document.body.classList.remove('shelf-mode');
     scene.traverse(o => { if (o.isMesh || o.isInstancedMesh) o.geometry?.dispose?.(); });
     for (const d of disposables) d.dispose?.();

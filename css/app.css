@@ -914,3 +914,11 @@ body:has(.sheet-backdrop) .amb-pill { display: none !important; }
 .hall-bar { flex-wrap: nowrap; overflow-x: auto; justify-content: safe center; pointer-events: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding: 4px 12px; }
 .hall-bar::-webkit-scrollbar { display: none; }
 .hall-bar .hall-btn { flex: 0 0 auto; }
+
+/* Avatarla yürüyüş: yön tuşları */
+.hall-pad { position: absolute; right: 14px; bottom: 70px; width: 156px; height: 156px; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); gap: 4px; z-index: 4; touch-action: none; }
+.hall-pad[hidden] { display: none; }
+.hall-pad button { border: 0; border-radius: 14px; background: rgba(20,12,6,.6); color: #f3e6d3; font-size: 20px; backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); user-select: none; -webkit-user-select: none; touch-action: none; }
+.hall-pad button:active { background: #e9d29a; color: #2a1c13; }
+.hall-pad [data-k="up"] { grid-area: 1 / 2; } .hall-pad [data-k="left"] { grid-area: 2 / 1; } .hall-pad [data-k="right"] { grid-area: 2 / 3; } .hall-pad [data-k="down"] { grid-area: 3 / 2; }
+#hall-walk.on { background: #e9d29a; color: #2a1c13; border-radius: 10px; }
