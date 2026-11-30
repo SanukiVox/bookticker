@@ -268,7 +268,7 @@ const V = { garden: { p: [-3.3, 1.6, 2.5], yaw: -0.78, pitch: -0.14 }, lib: { p:
   kitchen: { p: [0.4, 5.4, 0.9], yaw: Math.PI - 0.2, pitch: -0.12 }, terrace: { p: [2.2, 5.4, 5.9], yaw: -2.36, pitch: -0.05 }, wc1: { p: [3.15, 5.4, 2.2], yaw: 2.5, pitch: -0.1 },
   // 2. kat (zemin + 7,6 m)
   f2hall: { p: [4.15, 9.2, 1.0], yaw: -1.13, pitch: -0.02 }, master: { p: [1.5, 9.2, -1.4], yaw: -1.25, pitch: -0.12 }, dressing: { p: [-0.35, 9.2, -0.2], yaw: -2.3, pitch: -0.1 },
-  ensuite: { p: [-1.2, 9.2, 3.1], yaw: Math.PI, pitch: -0.15 }, guest: { p: [1.0, 9.2, 2.45], yaw: 2.69, pitch: -0.12 }, bath2: { p: [3.75, 9.2, 2.35], yaw: 2.3, pitch: -0.12 },
+  ensuite: { p: [-1.2, 9.2, 3.1], yaw: Math.PI, pitch: -0.15 }, guest: { p: [1.2, 9.2, 2.35], yaw: 2.4, pitch: -0.12 }, bath2: { p: [3.75, 9.2, 2.35], yaw: 2.3, pitch: -0.12 }, mBalcony: { p: [1.913, 9.2, -5.333], yaw: -1.28, pitch: -0.2 }, gBalcony: { p: [2.8, 9.2, 5.567], yaw: -1.57, pitch: -0.22 },
   // çatı terası (zemin + 11,4 m)
   roofLounge: { p: [1.8, 13.0, -0.7], yaw: -0.67, pitch: -0.12 }, roofBar: { p: [0.6, 13.0, -0.4], yaw: -2.6, pitch: -0.08 },
   roofView: { p: [0.5, 13.0, 4.55], yaw: Math.PI, pitch: -0.12 }, roofDeck: { p: [1.0, 13.0, 3.7], yaw: -1.95, pitch: -0.15 } };
@@ -1445,7 +1445,7 @@ export async function renderHall(view) {
     lower: [['lib', '📚', 'Kitaplık'], ['desk', '🪑', 'Masa'], ['sofa', '🛋', 'Koltuk'], ['garden', '🌿', 'Bahçe'], ['hall', '🚪', 'Hol'], ['bath', '🛁', 'Banyo']],
     f1: [['f1entry', '🚪', 'Giriş'], ['living', '🛋', 'Oturma'], ['dining', '🍽', 'Yemek'], ['kitchen', '🍳', 'Mutfak'], ['terrace', '🌿', 'Teras'], ['wc1', '🚻', 'WC']],
     roof: [['roofLounge', '🛋', 'Lounge'], ['roofBar', '🍸', 'Bar'], ['roofView', '🌄', 'Manzara'], ['roofDeck', '♨️', 'Jakuzi']],
-    f2: [['f2hall', '🚪', 'Hol'], ['master', '🛏', 'Ebeveyn'], ['dressing', '👗', 'Giyinme'], ['ensuite', '🛁', 'Banyo'], ['guest', '🛌', 'Misafir'], ['bath2', '🚿', 'Ortak banyo']],
+    f2: [['f2hall', '🚪', 'Hol'], ['master', '🛏', 'Ebeveyn'], ['dressing', '👗', 'Giyinme'], ['ensuite', '🛁', 'Banyo'], ['guest', '🛌', 'Misafir'], ['bath2', '🚿', 'Ortak banyo'], ['mBalcony', '🌤', 'Balkon'], ['gBalcony', '🌿', 'Misafir balkonu']],
   };
   function renderBar() {
     const el = $('#hall-views', view); if (!el) return;
