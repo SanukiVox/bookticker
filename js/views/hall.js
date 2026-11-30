@@ -268,7 +268,7 @@ const V = { garden: { p: [-3.3, 1.6, 2.5], yaw: -0.78, pitch: -0.14 }, lib: { p:
   kitchen: { p: [0.4, 5.4, 0.9], yaw: Math.PI - 0.2, pitch: -0.12 }, terrace: { p: [2.2, 5.4, 5.9], yaw: -2.36, pitch: -0.05 }, wc1: { p: [3.15, 5.4, 2.2], yaw: 2.5, pitch: -0.1 },
   // 2. kat (zemin + 7,6 m)
   f2hall: { p: [4.15, 9.2, 1.0], yaw: -1.13, pitch: -0.02 }, master: { p: [1.5, 9.2, -1.4], yaw: -1.25, pitch: -0.12 }, dressing: { p: [-0.35, 9.2, -0.2], yaw: -2.3, pitch: -0.1 },
-  ensuite: { p: [-1.2, 9.2, 3.1], yaw: Math.PI, pitch: -0.15 }, guest: { p: [2.9, 9.2, 2.3], yaw: -2.68, pitch: -0.12 }, bath2: { p: [3.75, 9.2, 2.35], yaw: 2.3, pitch: -0.12 },
+  ensuite: { p: [-1.2, 9.2, 3.1], yaw: Math.PI, pitch: -0.15 }, guest: { p: [1.0, 9.2, 2.45], yaw: 2.69, pitch: -0.12 }, bath2: { p: [3.75, 9.2, 2.35], yaw: 2.3, pitch: -0.12 },
   // çatı terası (zemin + 11,4 m)
   roofLounge: { p: [1.8, 13.0, -0.7], yaw: -0.67, pitch: -0.12 }, roofBar: { p: [0.6, 13.0, -0.4], yaw: -2.6, pitch: -0.08 },
   roofView: { p: [0.5, 13.0, 4.55], yaw: Math.PI, pitch: -0.12 }, roofDeck: { p: [1.0, 13.0, 3.7], yaw: -1.95, pitch: -0.15 } };
@@ -1075,6 +1075,22 @@ export async function renderHall(view) {
     world.add(HS.lower, HS.core, HS.f1, HS.f2, HS.fac, HS.out, HS.roof);
     for (const hg of [HS.lower, HS.core, HS.f1, HS.f2, HS.roof]) hg.traverse(o => { if (o.isMesh && o.userData.spot && !pick.includes(o)) pick.push(o); });
     bayFrames().forEach((f, i) => { const g = buildBay(f, i); world.add(g); bays.push({ group: g, f }); });
+    // Kitaplık ışıkları: her rafın altında LED şerit, bölme tepelerinde pirinç spotlar, üç duvara yumuşak dolgu ışığı
+    {
+      const rowsLit = ROWS - CAB, n = bays.length * rowsLit, m4 = new T.Matrix4(), tmp = new T.Matrix4();
+      const strip = new T.InstancedMesh(keep(new T.BoxGeometry(BAYW - 0.1, 0.008, 0.014)), keep(new T.MeshBasicMaterial({ color: '#ffe2b0' })), n);
+      const spotB = new T.InstancedMesh(keep(new T.BoxGeometry(0.34, 0.035, 0.07)), M.brass, bays.length);
+      const spotL = new T.InstancedMesh(keep(new T.BoxGeometry(0.3, 0.006, 0.05)), keep(new T.MeshBasicMaterial({ color: '#fff0d0' })), bays.length);
+      let k = 0;
+      bays.forEach((b, bi) => {
+        for (let r = CAB + 1; r <= ROWS; r++) { tmp.makeTranslation(0, BASE + r * ROWH - 0.019, CD / 2 - 0.035); m4.multiplyMatrices(b.group.matrixWorld, tmp); strip.setMatrixAt(k++, m4); }
+        tmp.makeTranslation(0, CH + 0.06, CD / 2 + 0.07); m4.multiplyMatrices(b.group.matrixWorld, tmp); spotB.setMatrixAt(bi, m4);
+        tmp.makeTranslation(0, CH + 0.04, CD / 2 + 0.07); m4.multiplyMatrices(b.group.matrixWorld, tmp); spotL.setMatrixAt(bi, m4);
+      });
+      for (const im of [strip, spotB, spotL]) { im.frustumCulled = false; world.add(im); }
+      const armZ = -HALF + CD + (NA * BAYW) / 2;
+      for (const [x, z] of [[-ROOMW / 2 + 0.95, armZ], [0, -HALF + 1.0], [ROOMW / 2 - 0.95, armZ]]) { const L = new T.PointLight('#ffd9a8', 7 * PH.lamps, 3.2, 2); L.position.set(x, 2.5, z); world.add(L); }
+    }
     ladder = buildLadder(); world.add(ladder);
     const lp = ladderPose(NA + Math.floor(NS / 2)); if (lp) { ladder.position.copy(lp.p); ladder.quaternion.copy(lp.q); }
 
