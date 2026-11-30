@@ -43,6 +43,25 @@ export function coverKeyOf(book, prefer = state.settings.coverPref || 'tr') {
   return prefer === 'orig' ? (book.coverOrig || book.coverTr) : (book.coverTr || book.coverOrig);
 }
 
+// Seri rozeti: "2/5" (kitabın serideki sırası / serideki kitap sayısı). Tek kitaplar rozet almaz.
+const isSeries = b => !!b.series && !/^tek kitap$/i.test(b.series.trim());
+let serCache = null, serLen = -1, serAt = 0;
+function seriesTotals() {
+  if (serCache && serLen === state.books.length && Date.now() - serAt < 4000) return serCache;
+  const m = new Map();
+  for (const b of state.books) if (isSeries(b)) {
+    const e = m.get(b.series) || { n: 0, max: 0 }; const o = Number(b.seriesOrder);
+    if (!o || Number.isInteger(o)) e.n++; if (Number.isInteger(o) && o > e.max) e.max = o; m.set(b.series, e);
+  }
+  serCache = m; serLen = state.books.length; serAt = Date.now(); return m;
+}
+export function seriesBadge(b) {
+  if (!isSeries(b)) return '';
+  const e = seriesTotals().get(b.series), tot = Math.max(e?.n || 0, e?.max || 0), o = b.seriesOrder;
+  const num = o ? String(o).replace('.', ',') : '•';
+  return `<span class="sbadge" title="${esc(b.series)}${o ? ` · ${num}. kitap` : ''}${tot ? ` · seride ${tot} kitap` : ''}">📚 ${num}${tot > 1 && !(Number(o) > tot) ? `<small>/${tot}</small>` : ''}</span>`;
+}
+
 // Kapak yoksa türün renginde, adı yazan zarif bir yer tutucu.
 export function coverHTML(book, { key, badge = true } = {}) {
   const k = key === undefined ? coverKeyOf(book) : key;
@@ -52,7 +71,7 @@ export function coverHTML(book, { key, badge = true } = {}) {
   // Sağ üst: Türkçesi varsa 🇹🇷, altında okuma durumu; sol üst: favori
   const tr = book.translation === 'Var';
   const badges = badge
-    ? `${tr ? '<span class="badge tr" title="Türkçesi var">🇹🇷</span>' : ''}${book.status && book.status !== 'Okunacak' ? `<span class="badge${tr ? ' r2' : ''}" title="${esc(st.name)}">${st.emoji}</span>` : ''}${book.favorite ? '<span class="badge l">❤️</span>' : ''}`
+    ? `${tr ? '<span class="badge tr" title="Türkçesi var">🇹🇷</span>' : ''}${book.status && book.status !== 'Okunacak' ? `<span class="badge${tr ? ' r2' : ''}" title="${esc(st.name)}">${st.emoji}</span>` : ''}${book.favorite ? `<span class="badge l${isSeries(book) ? ' l2' : ''}">❤️</span>` : ''}`
     : '';
   const pct = book.status === 'Okunuyor' ? progressOf(book) : null;
   const prog = badge && pct !== null ? `<div class="cprog"><span style="width:${pct}%"></span></div>` : '';
@@ -62,7 +81,7 @@ export function coverHTML(book, { key, badge = true } = {}) {
     ? `<span class="fbadge ${fs.where}${pct !== null ? ' up' : ''}" title="${esc(fileTitle(fs))}">${fs.where === 'local' ? '📄' : '☁️'} ${fileLangText(fs)}</span>` : '';
   // Sağ alt: sesli kitabı var
   const ab = badge && book.audio?.tracks?.length ? `<span class="abadge${pct !== null ? ' up' : ''}" title="Sesli kitabı var">🎧</span>` : '';
-  return `<div class="cover"${k ? ` data-cover="${esc(k)}"` : ''}>${ph}${badges}${prog}${fb}${ab}</div>`;
+  return `<div class="cover"${k ? ` data-cover="${esc(k)}"` : ''}>${ph}${seriesBadge(book)}${badges}${prog}${fb}${ab}</div>`;
 }
 
 const io = 'IntersectionObserver' in window

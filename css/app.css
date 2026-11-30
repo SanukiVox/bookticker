@@ -922,3 +922,14 @@ body:has(.sheet-backdrop) .amb-pill { display: none !important; }
 .hall-pad button:active { background: #e9d29a; color: #2a1c13; }
 .hall-pad [data-k="up"] { grid-area: 1 / 2; } .hall-pad [data-k="left"] { grid-area: 2 / 1; } .hall-pad [data-k="right"] { grid-area: 2 / 3; } .hall-pad [data-k="down"] { grid-area: 3 / 2; }
 #hall-walk.on { background: #e9d29a; color: #2a1c13; border-radius: 10px; }
+
+/* Seri rozeti: kapakta sol üst köşede "📚 2/5" */
+.cover .sbadge { position: absolute; top: 5px; left: 5px; z-index: 2; height: 20px; padding: 0 6px; border-radius: 10px; display: flex; align-items: center; gap: 1px;
+  font-size: 11px; font-weight: 700; color: #fff; background: rgba(40,22,34,.78); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); box-shadow: 0 1px 3px rgba(0,0,0,.25); white-space: nowrap; }
+.cover .sbadge small { font-size: 9px; font-weight: 600; opacity: .8; }
+.badge.l.l2 { top: 29px; }
+.row .cover { position: relative; }
+.row .cover .sbadge { top: auto; bottom: 2px; left: 2px; height: 15px; padding: 0 3px; font-size: 8.5px; border-radius: 5px; }
+.row .cover .sbadge small { font-size: 7.5px; }
+.hero .cover .sbadge { font-size: 12px; height: 22px; }
+.cover { position: relative; }
