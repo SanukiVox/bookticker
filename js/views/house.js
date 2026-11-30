@@ -42,8 +42,9 @@ export function buildHouse(H) {
   const tex = (c, rx, ry) => { const t = keep(canvasTex(c)); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(rx, ry); return t; };
   const plane = (w, h, mat, x, y, z, rx, ry, par) => { const m = new T.Mesh(keep(new T.PlaneGeometry(w, h)), mat); m.position.set(x, y, z); m.rotation.set(rx, ry, 0); par.add(m); return m; };
   // duvar kutusu: iki uç arasında (x ya da z boyunca), y0..y1
-  const wallX = (x, z0, z1, y0, y1, mat, par) => box(WT, y1 - y0, z1 - z0, mat, x, (y0 + y1) / 2, (z0 + z1) / 2, par);
-  const wallZ = (z, x0, x1, y0, y1, mat, par) => box(x1 - x0, y1 - y0, WT, mat, (x0 + x1) / 2, (y0 + y1) / 2, z, par);
+  const arch = m => { m.userData.arch = true; return m; };
+  const wallX = (x, z0, z1, y0, y1, mat, par) => arch(box(WT, y1 - y0, z1 - z0, mat, x, (y0 + y1) / 2, (z0 + z1) / 2, par));
+  const wallZ = (z, x0, x1, y0, y1, mat, par) => arch(box(x1 - x0, y1 - y0, WT, mat, (x0 + x1) / 2, (y0 + y1) / 2, z, par));
 
   // ---- malzemeler ----
   const travM = std({ map: tex(marbleCanvas({ base: '#e9e1d3', vein: 'rgba(160,140,115,.45)', seed: 7, tiles: 2 }), (XB - XA) / 1.6, (ZB - ZS) / 1.6), roughness: 0.25 });
@@ -284,6 +285,8 @@ export function buildHouse(H) {
   const f1 = buildFloor1(HH);
   const { f2, fac } = buildFloor2(HH);
   const { rf, rfac } = buildRoof(HH); fac.add(rfac); rfac.position.y = UP;
+  const WP = makeWarp(W), archMats = new Set([M.plaster, M.ceiling, M.white, marbleWallM, HH.K.greenPaint]);
+  for (const g of [f1, f2, fac, rf]) warpGroup(T, g, WP, o => o.userData.arch || archMats.has(o.material), keep);
   return { lower, core, f1, f2, fac, out, roof: rf };
 }
 
@@ -550,7 +553,7 @@ function buildFloor1(H) {
     const lfB = glassLeaf(0.54, ND[3] - 0.02); lfB.position.set(ND[1] - 0.01, 0, Z1 + WT); lfB.rotation.y = -Math.PI / 2 - 0.1; lfB.scale.x = -1; tg.add(lfB);
     casing(tg, [[0.07, ND[3] + 0.05, 0.16, ND[0] - 0.03, (ND[3] + 0.05) / 2, Z1 + WT / 2], [0.07, ND[3] + 0.05, 0.16, ND[1] + 0.03, (ND[3] + 0.05) / 2, Z1 + WT / 2], [ND[1] - ND[0] + 0.12, 0.06, 0.16, (ND[0] + ND[1]) / 2, ND[3] + 0.03, Z1 + WT / 2]]); }
   // cam korkuluk + merdiven
-  const rail = (x0, z0, x1, z1) => { const len = Math.hypot(x1 - x0, z1 - z0), ang = -Math.atan2(z1 - z0, x1 - x0); const gp = box(len, 1.0, 0.015, glassM, (x0 + x1) / 2, 0.5, (z0 + z1) / 2, tg); gp.rotation.y = ang; const hr = box(len, 0.04, 0.06, bronze, (x0 + x1) / 2, 1.02, (z0 + z1) / 2, tg); hr.rotation.y = ang; };
+  const rail = (x0, z0, x1, z1) => { const len = Math.hypot(x1 - x0, z1 - z0), ang = -Math.atan2(z1 - z0, x1 - x0); const gp = box(len, 1.0, 0.015, glassM, (x0 + x1) / 2, 0.5, (z0 + z1) / 2, tg); gp.rotation.y = ang; const hr = box(len, 0.04, 0.06, bronze, (x0 + x1) / 2, 1.02, (z0 + z1) / 2, tg); hr.rotation.y = ang; gp.userData.arch = hr.userData.arch = true; };
   rail(TX0, TZ1, 0.3, TZ1); rail(1.7, TZ1, TX1, TZ1); rail(TX0, TZ0 + 0.2, TX0, TZ1); rail(TX1, TZ0 + 0.2, TX1, TZ1);
   for (let i = 0; i < 3; i++) box(1.4, 0.15, 0.32, concrete, 1.0, -0.075 - i * 0.15, TZ1 + 0.16 + i * 0.32, tg);
   // pergole + sarmaşık
@@ -624,7 +627,7 @@ function buildFloor1(H) {
     const gt = keep(canvasTex(gc)); gt.wrapS = gt.wrapT = T.RepeatWrapping; gt.repeat.set(14, 14);
     const lawn = new T.Mesh(keep(new T.CircleGeometry(27, 48)), std({ map: gt, roughness: 1 })); lawn.rotation.x = -Math.PI / 2; lawn.position.set(1.4, -0.46, 2); H.OUT.add(lawn);
     const trunkM = std({ color: '#5a4330', roughness: 0.9 }), crownM = std({ color: night ? '#1d3322' : '#4a7a3e', roughness: 0.85 });
-    for (let i = 0; i < 16; i++) { const a = rnd() * 6.283, r = 12 + rnd() * 10, tx = 1.4 + Math.cos(a) * r, tz2 = 2 + Math.sin(a) * r, h = 2.5 + rnd() * 3;
+    for (let i = 0; i < 16; i++) { const a = rnd() * 6.283, r = 17 + rnd() * 7, tx = 1.4 + Math.cos(a) * r, tz2 = 2 + Math.sin(a) * r, h = 2.5 + rnd() * 3;
       cyl(0.12, 0.18, h, trunkM, tx, -0.46 + h / 2, tz2, H.OUT, 6); const cr = new T.Mesh(keep(new T.IcosahedronGeometry(1.2 + rnd() * 1.2, 1)), crownM); cr.position.set(tx, -0.46 + h + 0.6, tz2); cr.scale.y = 1.2; H.OUT.add(cr); }
     const st = keep(canvasTex(skyCanvas(PH, 2048, 512, 9, 0.22))); st.wrapS = T.RepeatWrapping; st.repeat.set(2, 1);
     const sky = new T.Mesh(keep(new T.CylinderGeometry(29, 29, 32, 48, 1, true)), keep(new T.MeshBasicMaterial({ map: st, side: T.BackSide, depthWrite: false, fog: false }))); sky.position.set(1.4, 8, 2); sky.renderOrder = -1; H.OUT.add(sky);
@@ -633,7 +636,7 @@ function buildFloor1(H) {
   // güneş (1. ve 2. kat; dış grupta)
   { const sun = new T.DirectionalLight(PH.light, PH.li * 1.5); sun.position.set(5, 12, -9); sun.target.position.set(0, 0, 0);
     sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
-    Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10, near: 1, far: 40 }); H.OUT.add(sun); H.OUT.add(sun.target); }
+    Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 50 }); H.OUT.add(sun); H.OUT.add(sun.target); }
 
   for (const [k, g] of Object.entries(A)) g.traverse(o => { if (o.isMesh && k !== 'shell') o.userData.spot = k; });
   return f1;
@@ -662,7 +665,7 @@ function kit(H) {
   const uvPlane = (w, h, mat, x, y, z, rx, ry, par, sc = 1.6) => {
     const geo = keep(new T.PlaneGeometry(w, h)), uv = geo.attributes.uv;
     for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / sc, uv.getY(i) * h / sc);
-    const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, 0); par.add(m); return m;
+    const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, 0); m.userData.arch = true; par.add(m); return m;
   };
   // boşluklu duvar: axis 'x' → x = c sabit, a = z ekseni; 'z' → z = c sabit, a = x ekseni. holes: [a0, a1, y0, y1]
   const wallRun = (axis, c, a0, a1, holes, par, mat = M.plaster, h0 = 0, h1 = FH) => {
@@ -672,6 +675,9 @@ function kit(H) {
     seg(cur, a1, h0, h1);
   };
   const glazing = (axis, c, s0, s1, y0, y1, par, n = 1) => {
+    const n0 = par.children.length; glazing0(axis, c, s0, s1, y0, y1, par, n); par.children.slice(n0).forEach(o => { o.userData.arch = true; });
+  };
+  const glazing0 = (axis, c, s0, s1, y0, y1, par, n = 1) => {
     const w = s1 - s0, h = y1 - y0, mid = (s0 + s1) / 2, ym = (y0 + y1) / 2;
     if (axis === 'x') {
       box(0.012, h, w, glassM, c, ym, mid, par);
@@ -1095,13 +1101,128 @@ function buildRoof(H) {
     for (const [lx, lz] of [[-2.3, 3.3], [0.2, 4.9], [2.8, 3.3]]) { cyl(0.08, 0.08, 0.35, M.black, lx, 0.175, lz, d, 6); const lb = new T.Mesh(keep(new T.SphereGeometry(0.045, 10, 8)), glowM); lb.position.set(lx, 0.2, lz); d.add(lb); } }
 
   for (const [k, gg] of Object.entries(A)) gg.traverse(o => { if (o.isMesh) o.userData.spot = k; });
+  rfac.traverse(o => { o.userData.arch = true; });
   return { rf, rfac };
+}
+
+// ---- Genişletme: üst katlar çekirdeğin (merdiven + asansör) batısına ve kuzey/güneyine doğru S kat açılır ----
+// Çekirdek sütunu (x ≥ W/2) ve z ∈ [ZS, ZB] bandı yerinde kalır; alt kat hiç değişmez.
+export function makeWarp(W, S = 1.5) {
+  const P = LOWER(W), xp = W / 2, z0 = P.ZS, z1 = P.ZB;
+  const wx = x => (x < xp ? xp + (x - xp) * S : x);
+  const wz = z => (z < z0 ? z0 + (z - z0) * S : z > z1 ? z1 + (z - z1) * S : z);
+  const ux = x => (x < xp ? xp + (x - xp) / S : x);
+  const uz = z => (z < z0 ? z0 + (z - z0) / S : z > z1 ? z1 + (z - z1) / S : z);
+  return { S, wx, wz, ux, uz };
+}
+
+// Bir katı genişlet: mimari (duvar, döşeme, tavan, cam) köşelerinden çarpıtılır; eşyalar boyutunu korur,
+// birbirine değenler tek parça taşınır, duvara yakın olanlar duvarla birlikte gider, sarkıtlar altındakini izler.
+function warpGroup(T, root, WP, isArch, keep) {
+  const { wx, wz } = WP;
+  root.updateMatrixWorld(true);
+  const objs = []; root.traverse(o => { if (o !== root && (o.isMesh || o.isLight)) objs.push(o); });
+  for (const o of objs) root.attach(o);
+  for (const c of root.children.slice()) if (!c.isMesh && !c.isLight && !c.children.length) root.remove(c);
+  root.updateMatrixWorld(true);
+  const arch = [], items = [], lights = [], bigInst = [];
+  const bbOf = o => {
+    if (o.isInstancedMesh) { o.computeBoundingBox(); return o.boundingBox.clone().applyMatrix4(o.matrix); }
+    if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+    return o.geometry.boundingBox.clone().applyMatrix4(o.matrix);
+  };
+  for (const o of root.children) {
+    if (o.isLight) { lights.push(o); continue; }
+    if (!o.isMesh) continue;
+    const b = bbOf(o), ext = Math.max(b.max.x - b.min.x, b.max.z - b.min.z);
+    if (o.isInstancedMesh) { (ext > 3.4 ? bigInst : items).push({ o, b }); continue; }
+    if (isArch(o) || ext > 3.4) arch.push({ o, b }); else items.push({ o, b });
+  }
+  // duvar yüzleri (yapışma için), çarpıtmadan önceki konumlarıyla
+  const fx = [], fz = [];
+  for (const { b } of arch) {
+    const sx = b.max.x - b.min.x, sz = b.max.z - b.min.z, sy = b.max.y - b.min.y;
+    if (sy < 0.9) continue;
+    if (sx < 0.3 && sz > 0.2) fx.push({ a: b.min.x, b: b.max.x, lo: b.min.z, hi: b.max.z });
+    if (sz < 0.3 && sx > 0.2) fz.push({ a: b.min.z, b: b.max.z, lo: b.min.x, hi: b.max.x });
+  }
+  // mimari: köşe noktalarını çarpıt (düz yatay düzlemlerde doku yoğunluğu korunur)
+  for (const { o } of arch) {
+    const g = keep(o.geometry.clone()); g.applyMatrix4(o.matrix);
+    const pa = g.attributes.position, uv = g.attributes.uv, before = [];
+    for (let i = 0; i < pa.count; i++) before.push([pa.getX(i), pa.getZ(i)]);
+    for (let i = 0; i < pa.count; i++) pa.setXYZ(i, wx(pa.getX(i)), pa.getY(i), wz(pa.getZ(i)));
+    if (uv && o.geometry.type === 'PlaneGeometry') {
+      let flatY = true; for (let i = 1; i < pa.count; i++) if (Math.abs(pa.getY(i) - pa.getY(0)) > 1e-4) flatY = false;
+      if (flatY) for (const k of [0, 1]) {
+        const get = i => (k ? uv.getY(i) : uv.getX(i)), oth = i => (k ? uv.getX(i) : uv.getY(i));
+        let i0 = 0; for (let i = 1; i < uv.count; i++) if (get(i) < get(i0)) i0 = i;
+        let i1 = -1; for (let i = 0; i < uv.count; i++) if (Math.abs(get(i) - get(i0)) > 1e-6 && Math.abs(oth(i) - oth(i0)) < 1e-6) { i1 = i; break; }
+        if (i1 < 0) continue;
+        const ax = Math.abs(before[i1][0] - before[i0][0]) > Math.abs(before[i1][1] - before[i0][1]) ? 0 : 1;
+        const oldE = Math.abs(before[i1][ax] - before[i0][ax]), newE = Math.abs(ax ? pa.getZ(i1) - pa.getZ(i0) : pa.getX(i1) - pa.getX(i0));
+        if (oldE < 1e-6) continue;
+        const ratio = newE / oldE, base = get(i0);
+        for (let i = 0; i < uv.count; i++) { const v = base + (get(i) - base) * ratio; if (k) uv.setY(i, v); else uv.setX(i, v); }
+        uv.needsUpdate = true;
+      }
+    }
+    pa.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingBox(); g.computeBoundingSphere();
+    o.geometry = g; o.position.set(0, 0, 0); o.quaternion.identity(); o.scale.set(1, 1, 1);
+  }
+  // büyük çoğaltılmış nesneler (yaprak, ampul dizisi): her biri kendi yerine
+  const m = new T.Matrix4(), w = new T.Matrix4(), inv = new T.Matrix4(), p = new T.Vector3(), q = new T.Quaternion(), s = new T.Vector3();
+  for (const { o } of bigInst) {
+    inv.copy(o.matrix).invert();
+    for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); w.multiplyMatrices(o.matrix, m); w.decompose(p, q, s); p.x = wx(p.x); p.z = wz(p.z); w.compose(p, q, s); m.multiplyMatrices(inv, w); o.setMatrixAt(i, m); }
+    o.instanceMatrix.needsUpdate = true; o.computeBoundingBox(); o.computeBoundingSphere();
+  }
+  // eşyalar: değen parçalar kümelenir
+  const n = items.length, par = items.map((_, i) => i), find = i => (par[i] === i ? i : (par[i] = find(par[i])));
+  const flat = b => b.min.y < 0.03 && b.max.y - b.min.y < 0.04 && Math.max(b.max.x - b.min.x, b.max.z - b.min.z) > 0.6; // yerdeki halılar
+  const E = 0.012;
+  for (let i = 0; i < n; i++) {
+    const a = items[i].b; if (flat(a)) continue;
+    for (let j = i + 1; j < n; j++) {
+      const c = items[j].b; if (flat(c)) continue;
+      if (a.min.x - E <= c.max.x && c.min.x - E <= a.max.x && a.min.y - E <= c.max.y && c.min.y - E <= a.max.y && a.min.z - E <= c.max.z && c.min.z - E <= a.max.z) par[find(i)] = find(j);
+    }
+  }
+  const groups = new Map();
+  items.forEach((it, i) => { const r = find(i); if (!groups.has(r)) groups.set(r, { list: [], b: it.b.clone() }); const G = groups.get(r); G.list.push(it.o); G.b.union(it.b); });
+  const disp = (B, axis) => {
+    const faces = axis === 'x' ? fx : fz, f = axis === 'x' ? wx : wz;
+    const mn = axis === 'x' ? B.min.x : B.min.z, mx = axis === 'x' ? B.max.x : B.max.z, lo = axis === 'x' ? B.min.z : B.min.x, hi = axis === 'x' ? B.max.z : B.max.x;
+    let best = null, gap = 0.45;
+    for (const F of faces) {
+      if (F.hi < lo - 0.05 || F.lo > hi + 0.05) continue;
+      const g1 = mn - F.b; if (g1 > -0.06 && g1 < gap) { gap = g1; best = F.b; }
+      const g2 = F.a - mx; if (g2 > -0.06 && g2 < gap) { gap = g2; best = F.a; }
+    }
+    const c = (mn + mx) / 2;
+    return best === null ? f(c) - c : f(best) - best;
+  };
+  const G = [...groups.values()];
+  for (const g of G) { g.dx = disp(g.b, 'x'); g.dz = disp(g.b, 'z'); g.hang = g.b.min.y > 1.3; }
+  const support = (x, z, y) => {
+    let best = null;
+    for (const g of G) { if (g.hang || g.b.max.y > y + 0.01) continue; if (x < g.b.min.x || x > g.b.max.x || z < g.b.min.z || z > g.b.max.z) continue; if (!best || g.b.max.y > best.b.max.y) best = g; }
+    return best;
+  };
+  for (const g of G) if (g.hang) { const sp = support((g.b.min.x + g.b.max.x) / 2, (g.b.min.z + g.b.max.z) / 2, g.b.min.y); if (sp) { g.dx = sp.dx; g.dz = sp.dz; } }
+  for (const g of G) for (const o of g.list) { o.position.x += g.dx; o.position.z += g.dz; }
+  for (const L of lights) {
+    const sp = support(L.position.x, L.position.z, L.position.y);
+    if (sp) { L.position.x += sp.dx; L.position.z += sp.dz; } else { L.position.x = wx(L.position.x); L.position.z = wz(L.position.z); }
+  }
+  root.updateMatrixWorld(true);
 }
 
 // Bölgeler ve kapılar (gezinme rotası için)
 export function zoneGraph(W, DOOR) {
-  const P = LOWER(W);
-  const zoneOf = p => {
+  const P = LOWER(W), WP = makeWarp(W), LOWZ = new Set(['study', 'garden', 'hall', 'bath']);
+  const zoneOf = p0 => {
+    const up = (p0.y ?? 1.6) > P.UP + 0.4, p = up ? { x: WP.ux(p0.x), y: p0.y, z: WP.uz(p0.z) } : p0;
     if ((p.y ?? 1.6) > 3 * P.UP + 0.4) return p.z > 3.06 ? 'roofDeck' : 'roofIn';
     if ((p.y ?? 1.6) > 2 * P.UP + 0.4) {
       if (p.x < W / 2 + 0.06 && p.z < P.ZF + 0.06) return 'master';
@@ -1133,7 +1254,8 @@ export function zoneGraph(W, DOOR) {
       for (const d of doors) for (const [a, pa, b, pb] of [[d[0], d[1], d[2], d[3]], [d[2], d[3], d[0], d[1]]]) if (a === z && !(b in prev)) { prev[b] = { z, pa, pb }; q.push(b); }
     }
     const path = []; let z = to;
-    while (prev[z]) { path.unshift([prev[z].pa, prev[z].pb]); z = prev[z].z; }
+    const wp = (pt, zn) => (LOWZ.has(zn) ? pt : [WP.wx(pt[0]), WP.wz(pt[1])]);
+    while (prev[z]) { path.unshift([wp(prev[z].pa, prev[z].z), wp(prev[z].pb, z)]); z = prev[z].z; }
     return path;
   }
   return { zoneOf, route };

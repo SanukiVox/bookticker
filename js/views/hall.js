@@ -3,7 +3,7 @@
 import { state, displayTitle, genreColor, colorFor } from '../store.js';
 import { $, $$, coverUrlOf, coverKeyOf, toast, sheet } from '../ui.js';
 import { db } from '../db.js';
-import { buildHouse, zoneGraph, LOWER } from './house.js';
+import { buildHouse, zoneGraph, LOWER, makeWarp } from './house.js';
 import { groups, buildLeads, seriesKey, colorKey, hash, lastName, colors, saveColors, dominantColor, lum, openBookPopup } from './shelf.js';
 
 const MODES = { genre: 'Tür', author: 'Yazar', status: 'Durum' };
@@ -264,14 +264,17 @@ const ROOMW = 2 * CD + NS * BAYW, HALF = 5.0, CEIL = 3.5;
 const DOOR = { z: 0.66, w: 0.96, h: 2.2 };
 const V = { garden: { p: [-3.3, 1.6, 2.5], yaw: -0.78, pitch: -0.14 }, lib: { p: [0, 1.6, 1.5], yaw: 0, pitch: 0.12 }, desk: { p: [0, 1.18, -3.2], yaw: Math.PI, pitch: -0.08 }, sofa: { p: [-1.9, 1.12, 3.0], yaw: 1.38, pitch: 0.02 }, window: { p: [0.2, 1.6, 2.2], yaw: Math.PI, pitch: 0.04 }, hall: { p: [3.75, 1.6, 1.55], yaw: 0.18, pitch: 0.24 }, bath: { p: [3.35, 1.6, 2.3], yaw: 2.35, pitch: -0.08 }, lift: { p: [4.85, 1.62, 1.35], yaw: -0.96, pitch: 0 },
   // 1. kat (zemin + 3,8 m)
-  f1entry: { p: [4.0, 5.4, 0.1], yaw: -Math.PI / 2, pitch: 0 }, living: { p: [-2.1, 5.4, -0.7], yaw: 0.75, pitch: -0.08 }, dining: { p: [2.0, 5.4, 1.4], yaw: -1.25, pitch: -0.1 },
+  f1entry: { p: [4.0, 5.4, 0.1], yaw: -Math.PI / 2, pitch: 0 }, living: { p: [1.91, 5.4, -1.2], yaw: -1.03, pitch: -0.1 }, dining: { p: [2.0, 5.4, 1.4], yaw: -1.25, pitch: -0.1 },
   kitchen: { p: [0.4, 5.4, 0.9], yaw: Math.PI - 0.2, pitch: -0.12 }, terrace: { p: [2.2, 5.4, 5.9], yaw: -2.36, pitch: -0.05 }, wc1: { p: [3.15, 5.4, 2.2], yaw: 2.5, pitch: -0.1 },
   // 2. kat (zemin + 7,6 m)
   f2hall: { p: [4.15, 9.2, 1.0], yaw: -1.13, pitch: -0.02 }, master: { p: [1.5, 9.2, -1.4], yaw: -1.25, pitch: -0.12 }, dressing: { p: [-0.35, 9.2, 1.0], yaw: -1.15, pitch: -0.12 },
-  ensuite: { p: [-1.2, 9.2, 1.95], yaw: Math.PI, pitch: -0.15 }, guest: { p: [2.9, 9.2, 2.5], yaw: -2.68, pitch: -0.12 }, bath2: { p: [3.75, 9.2, 2.35], yaw: 2.3, pitch: -0.12 },
+  ensuite: { p: [-1.2, 9.2, 1.95], yaw: Math.PI, pitch: -0.15 }, guest: { p: [2.9, 9.2, 2.3], yaw: -2.68, pitch: -0.12 }, bath2: { p: [3.75, 9.2, 2.35], yaw: 2.3, pitch: -0.12 },
   // çatı terası (zemin + 11,4 m)
   roofLounge: { p: [1.8, 13.0, -0.7], yaw: -0.67, pitch: -0.12 }, roofBar: { p: [0.6, 13.0, -0.4], yaw: -2.6, pitch: -0.08 },
   roofView: { p: [0.5, 13.0, 4.55], yaw: Math.PI, pitch: -0.12 }, roofDeck: { p: [1.0, 13.0, 3.7], yaw: -1.95, pitch: -0.15 } };
+
+// Üst katlar genişletildi: bakış noktaları da aynı oranda açılır
+{ const WP = makeWarp(ROOMW); for (const v of Object.values(V)) if (v.p[1] > 3.8 + 0.4) { v.p[0] = WP.wx(v.p[0]); v.p[2] = WP.wz(v.p[2]); } }
 
 export async function renderHall(view) {
   let mode = localStorage.getItem(LS_MODE) || 'genre';
