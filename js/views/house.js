@@ -65,7 +65,7 @@ export function buildHouse(H) {
   plane(XB - XA, ZB - ZF, M.ceiling, (XA + XB) / 2, CEIL, (ZF + ZB) / 2, Math.PI / 2, 0, hall);       // hol tavanı
   plane(XB - XA, ZN - ZB, M.ceiling, (XA + XB) / 2, CEIL - 0.6, (ZB + ZN) / 2, Math.PI / 2, 0, bath); // banyo asma tavan (2,9 m)
   box(XB - XA, UP - CEIL, ZN - ZF, M.plaster, (XA + XB) / 2, (CEIL + UP) / 2, (ZF + ZN) / 2, hall);   // kat döşemesi
-  plane(XB - XA, ZB - ZS, M.ceiling, (XA + XB) / 2, TOP, (ZS + ZB) / 2, Math.PI / 2, 0, core);       // merdiven boşluğu tavanı (en üst)
+  plane(XB - XA, ZF - ZS, M.ceiling, (XA + XB) / 2, TOP, (ZS + ZF) / 2, Math.PI / 2, 0, core);       // merdiven boşluğu tavanı (en üst)
 
   // ---- duvarlar ----
   const d = P.door, dz0 = d.z - d.w / 2, dz1 = d.z + d.w / 2;
@@ -74,8 +74,6 @@ export function buildHouse(H) {
   wallX(xw, ZF, dz0, 0, UP, M.plaster, hall); wallX(xw, dz1, ZB + WT, 0, UP, M.plaster, hall); wallX(xw, dz0, dz1, d.h, UP, M.plaster, hall);
   wallX(xw, ZB + WT, ZN + WT, 0, UP, M.plaster, bath);
   wallX(XB + WT / 2, ZS - WT, ZF, 0, TOP, M.plaster, core); wallX(XB + WT / 2, ZF, ZN + WT, 0, UP, M.plaster, hall);
-  // 2. kat merdiven başı (2. kat yapılana dek kapalı bir sahanlık)
-  wallX(xw, ZF, ZB + WT, 2 * UP, TOP, M.plaster, core); wallX(XB + WT / 2, ZF, ZB + WT, 2 * UP, TOP, M.plaster, core); wallZ(ZB + WT / 2, XA, XB, 2 * UP, TOP, M.plaster, core);
   // güney duvarı: yüksek pencere boşluğu
   // güney duvarı: üç kat boyu dar, yüksek pencere
   const wx0 = 3.35, wx1 = 4.75, wy0 = 2.3, wy1 = TOP - 0.7, zs = ZS - WT / 2;
@@ -127,7 +125,6 @@ export function buildHouse(H) {
   }
   // 2. kat merdiven başı döşemesi
   box(XB - XA, 0.3, ZB - ZF, M.plaster, (XA + XB) / 2, 2 * UP - 0.15, (ZF + ZB) / 2, core);
-  plane(XB - XA, ZB - ZF, oakM, (XA + XB) / 2, 2 * UP + 0.002, (ZF + ZB) / 2, -Math.PI / 2, 0, core);
   // cam korkuluk + küpeşte (iki kolun iç kenarında ve üst katta boşluk kenarında)
   const rail = (x, y0, zA, zB, rise) => {
     const len = Math.hypot(zB - zA, rise), ang = Math.atan2(rise, zB - zA);
@@ -282,8 +279,12 @@ export function buildHouse(H) {
   bath.traverse(o => { if (o.isMesh) { o.userData.spot = 'bath'; o.userData.noSunShadow = true; } });
   core.traverse(o => { o.userData.noSunShadow = true; });
   steps.traverse(o => { if (o.isMesh) o.userData.spot = 'stairs'; });
-  const f1 = buildFloor1({ ...H, P, WT, std, tex, plane, wallX, wallZ, leaf, casing, mats: { travM, bathFloorM, marbleWallM, marbleTopM, walnutM, oakM, glassM, porcelain, chrome, mirrorM, ledM, glowM } });
-  return { lower, core, f1 };
+  const out = new T.Group(); out.position.y = UP;
+  const HH = { ...H, P, WT, std, tex, plane, wallX, wallZ, leaf, casing, OUT: out, mats: { travM, bathFloorM, marbleWallM, marbleTopM, walnutM, oakM, glassM, porcelain, chrome, mirrorM, ledM, glowM } };
+  HH.K = kit(HH);
+  const f1 = buildFloor1(HH);
+  const { f2, fac } = buildFloor2(HH);
+  return { lower, core, f1, f2, fac, out };
 }
 
 // Gökyüzü + uzak tepeler (pencere ve dış manzara için), günün saatine göre
@@ -314,62 +315,7 @@ function buildFloor1(H) {
   const A = {}; for (const k of ['f1entry', 'living', 'dining', 'kitchen', 'wc1', 'terrace', 'shell']) { A[k] = new T.Group(); f1.add(A[k]); }
   const X0 = -W / 2, Z0 = -5, Z1 = 5, CH = CEIL, FH = UP, night = !!PH.moon;
   const xw = W / 2 + 0.01 + WT / 2, ZW = 3.4; // WC'nin kuzey duvarı
-  // ---- malzemeler ----
-  const floorM = std({ map: tex(H.planksCanvas(), 1, 1), color: '#f6efe6', roughness: 0.35 });
-  const travM = std({ map: tex(marbleCanvas({ base: '#e9e1d3', vein: 'rgba(160,140,115,.45)', seed: 17, tiles: 1 }), 1, 1), roughness: 0.22 });
-  const darkMarble = std({ map: tex(marbleCanvas({ base: '#232327', vein: 'rgba(235,235,235,.55)', seed: 51, n: 1024 }), 1, 1), roughness: 0.1 });
-  const greenMarble = std({ map: tex(marbleCanvas({ base: '#24423a', vein: 'rgba(225,235,225,.5)', seed: 57, n: 512 }), 1, 1), roughness: 0.12 });
-  const lacquer = std({ color: '#ebe5da', roughness: 0.32 });
-  const velvet = std({ color: '#6e7c66', roughness: 0.92, normalMap: H.weaveN, normalScale: new T.Vector2(0.3, 0.3) });
-  const leather = std({ color: '#8a4f2a', roughness: 0.42 });
-  const greenPaint = std({ color: '#2f4a40', roughness: 0.85 });
-  const teak = H.woodMat('#9a6b45', 512, 128, false, 61, 0.6);
-  const concrete = std({ color: '#b8b2a7', roughness: 0.92 });
-  const cushionM = std({ color: '#efe8dc', roughness: 1, normalMap: H.weaveN });
-  const bronze = std({ color: '#3a332c', metalness: 0.6, roughness: 0.4 });
-  const blackGlass = std({ color: '#0d0e10', metalness: 0.4, roughness: 0.08 });
-  const basic = (c, o = {}) => keep(new T.MeshBasicMaterial({ map: keep(canvasTex(c)), ...o }));
-  // UV'si metreye göre ölçeklenen düzlem (döşemeler için)
-  const uvPlane = (w, h, mat, x, y, z, rx, ry, par, sc = 1.6) => {
-    const geo = keep(new T.PlaneGeometry(w, h)), uv = geo.attributes.uv;
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / sc, uv.getY(i) * h / sc);
-    const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, 0); par.add(m); return m;
-  };
-  // boşluklu duvar: axis 'x' → x = c sabit, a = z ekseni; 'z' → z = c sabit, a = x ekseni. holes: [a0, a1, y0, y1]
-  const wallRun = (axis, c, a0, a1, holes, par, mat = M.plaster, h0 = 0, h1 = FH) => {
-    const seg = (s0, s1, y0, y1) => { if (s1 - s0 < 0.002 || y1 - y0 < 0.002) return; if (axis === 'x') wallX(c, s0, s1, y0, y1, mat, par); else wallZ(c, s0, s1, y0, y1, mat, par); };
-    let cur = a0;
-    for (const [s0, s1, y0, y1] of holes.slice().sort((p, q) => p[0] - q[0])) { seg(cur, s0, h0, h1); seg(s0, s1, h0, y0); seg(s0, s1, y1, h1); cur = s1; }
-    seg(cur, a1, h0, h1);
-  };
-  const glazing = (axis, c, s0, s1, y0, y1, par, n = 1) => {
-    const w = s1 - s0, h = y1 - y0, mid = (s0 + s1) / 2, ym = (y0 + y1) / 2;
-    if (axis === 'x') {
-      box(0.012, h, w, glassM, c, ym, mid, par);
-      for (let i = 0; i <= n; i++) box(0.07, h, 0.05, bronze, c, ym, s0 + i * w / n, par);
-      box(0.07, 0.05, w, bronze, c, y0 + 0.025, mid, par); box(0.07, 0.05, w, bronze, c, y1 - 0.025, mid, par);
-    } else {
-      box(w, h, 0.012, glassM, mid, ym, c, par);
-      for (let i = 0; i <= n; i++) box(0.05, h, 0.07, bronze, s0 + i * w / n, ym, c, par);
-      box(w, 0.05, 0.07, bronze, mid, y0 + 0.025, c, par); box(w, 0.05, 0.07, bronze, mid, y1 - 0.025, c, par);
-    }
-  };
-  const glassLeaf = (w, h) => {
-    const g = new T.Group();
-    box(w, 0.07, 0.05, bronze, w / 2, 0.035, 0, g); box(w, 0.07, 0.05, bronze, w / 2, h - 0.035, 0, g);
-    box(0.07, h, 0.05, bronze, 0.035, h / 2, 0, g); box(0.07, h, 0.05, bronze, w - 0.035, h / 2, 0, g);
-    box(w - 0.1, 0.03, 0.03, bronze, w / 2, h * 0.38, 0, g);
-    box(w - 0.1, h - 0.1, 0.01, glassM, w / 2, h / 2, 0, g);
-    box(0.025, 0.45, 0.03, M.brass, w - 0.12, 1.05, 0.045, g);
-    return g;
-  };
-  const plant = (x, z, s, par, potM = concrete) => {
-    const g = new T.Group(); g.position.set(x, 0, z); par.add(g);
-    cyl(0.2 * s, 0.16 * s, 0.45 * s, potM, 0, 0.225 * s, 0, g, 20);
-    for (let i = 0; i < 9; i++) { const lf = new T.Mesh(keep(new T.SphereGeometry(0.13 * s, 10, 8)), M.green); lf.scale.set(1, 0.45, 1.6); lf.position.set(Math.sin(i * 2.4) * 0.18 * s, (0.7 + (i % 5) * 0.22) * s, Math.cos(i * 2.4) * 0.18 * s); lf.rotation.set(Math.sin(i) * 0.6, i, Math.cos(i) * 0.5); g.add(lf); }
-    cyl(0.012 * s, 0.018 * s, 1.1 * s, M.dark, 0, 0.9 * s, 0, g, 6);
-    return g;
-  };
+  const { floorM, travM, darkMarble, greenMarble, lacquer, velvet, leather, greenPaint, teak, concrete, cushionM, bronze, blackGlass, basic, uvPlane, wallRun, glazing, glassLeaf, plant } = H.K;
 
   // ---- döşeme ve tavan ----
   uvPlane(XA - X0, ZF - Z0, floorM, (X0 + XA) / 2, 0.002, (Z0 + ZF) / 2, -Math.PI / 2, 0, A.living);
@@ -676,34 +622,346 @@ function buildFloor1(H) {
     let sd = 7; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
     for (let i = 0; i < 3000; i++) { x.fillStyle = `rgba(${night ? '40,70,45' : rnd() < 0.5 ? '120,160,80' : '80,120,55'},.5)`; x.fillRect(rnd() * 256, rnd() * 256, 2, 2); }
     const gt = keep(canvasTex(gc)); gt.wrapS = gt.wrapT = T.RepeatWrapping; gt.repeat.set(14, 14);
-    const lawn = new T.Mesh(keep(new T.CircleGeometry(27, 48)), std({ map: gt, roughness: 1 })); lawn.rotation.x = -Math.PI / 2; lawn.position.set(1.4, -0.46, 2); A.shell.add(lawn);
+    const lawn = new T.Mesh(keep(new T.CircleGeometry(27, 48)), std({ map: gt, roughness: 1 })); lawn.rotation.x = -Math.PI / 2; lawn.position.set(1.4, -0.46, 2); H.OUT.add(lawn);
     const trunkM = std({ color: '#5a4330', roughness: 0.9 }), crownM = std({ color: night ? '#1d3322' : '#4a7a3e', roughness: 0.85 });
     for (let i = 0; i < 16; i++) { const a = rnd() * 6.283, r = 12 + rnd() * 10, tx = 1.4 + Math.cos(a) * r, tz2 = 2 + Math.sin(a) * r, h = 2.5 + rnd() * 3;
-      cyl(0.12, 0.18, h, trunkM, tx, -0.46 + h / 2, tz2, A.shell, 6); const cr = new T.Mesh(keep(new T.IcosahedronGeometry(1.2 + rnd() * 1.2, 1)), crownM); cr.position.set(tx, -0.46 + h + 0.6, tz2); cr.scale.y = 1.2; A.shell.add(cr); }
+      cyl(0.12, 0.18, h, trunkM, tx, -0.46 + h / 2, tz2, H.OUT, 6); const cr = new T.Mesh(keep(new T.IcosahedronGeometry(1.2 + rnd() * 1.2, 1)), crownM); cr.position.set(tx, -0.46 + h + 0.6, tz2); cr.scale.y = 1.2; H.OUT.add(cr); }
     const st = keep(canvasTex(skyCanvas(PH, 2048, 512, 9, 0.22))); st.wrapS = T.RepeatWrapping; st.repeat.set(2, 1);
-    const sky = new T.Mesh(keep(new T.CylinderGeometry(29, 29, 32, 48, 1, true)), keep(new T.MeshBasicMaterial({ map: st, side: T.BackSide, depthWrite: false, fog: false }))); sky.position.set(1.4, 8, 2); sky.renderOrder = -1; A.shell.add(sky);
-    const cap = new T.Mesh(keep(new T.CircleGeometry(29, 48)), keep(new T.MeshBasicMaterial({ color: PH.sky[0], side: T.DoubleSide }))); cap.rotation.x = Math.PI / 2; cap.position.set(1.4, 23.9, 2); A.shell.add(cap);
+    const sky = new T.Mesh(keep(new T.CylinderGeometry(29, 29, 32, 48, 1, true)), keep(new T.MeshBasicMaterial({ map: st, side: T.BackSide, depthWrite: false, fog: false }))); sky.position.set(1.4, 8, 2); sky.renderOrder = -1; H.OUT.add(sky);
+    const cap = new T.Mesh(keep(new T.CircleGeometry(29, 48)), keep(new T.MeshBasicMaterial({ color: PH.sky[0], side: T.DoubleSide }))); cap.rotation.x = Math.PI / 2; cap.position.set(1.4, 23.9, 2); H.OUT.add(cap);
   }
-  // üst katların dış kabuğu (2. kat ve çatı yapılana dek) — terastan bakınca ev bütün görünsün
-  { const y0 = FH, y1 = FH * 2 + 0.3;
-    wallZ(Z1 + WT / 2, X0 - WT, XB + WT, y0, y1, M.plaster, A.shell); wallX(X0 - WT / 2, Z0 - WT, Z1 + WT, y0, y1, M.plaster, A.shell); wallX(XB + WT / 2, ZF, Z1 + WT, y0, y1, M.plaster, A.shell);
-    for (const x of [-1.5, 1.3, 3.9]) { box(1.3, 1.6, 0.02, blackGlass, x, y0 + 1.95, Z1 + WT + 0.01, A.shell); box(1.4, 0.06, 0.12, bronze, x, y0 + 1.13, Z1 + WT + 0.05, A.shell); }
-    box(XB - X0 + 1.0, 0.3, 0.6, M.white, (X0 + XB) / 2, y1 + 0.15, Z1 + WT + 0.2, A.shell);
-    box(XB - X0 + 0.6, 0.14, Z1 - Z0 + 0.6, M.plaster, (X0 + XB) / 2, y1 + 0.07, 0, A.shell); }
-
-  // güneş (yalnız bu katta)
+  // güneş (1. ve 2. kat; dış grupta)
   { const sun = new T.DirectionalLight(PH.light, PH.li * 1.5); sun.position.set(5, 12, -9); sun.target.position.set(0, 0, 0);
     sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
-    Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10, near: 1, far: 40 }); f1.add(sun); f1.add(sun.target); }
+    Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10, near: 1, far: 40 }); H.OUT.add(sun); H.OUT.add(sun.target); }
 
   for (const [k, g] of Object.entries(A)) g.traverse(o => { if (o.isMesh && k !== 'shell') o.userData.spot = k; });
   return f1;
+}
+
+// 1. ve 2. katın ortak malzemeleri ve yardımcıları
+function kit(H) {
+  const { T, M, box, cyl, keep, canvasTex, std, tex, wallX, wallZ, mats, P } = H;
+  const { glassM } = mats, FH = P.UP;
+  // ---- malzemeler ----
+  const floorM = std({ map: tex(H.planksCanvas(), 1, 1), color: '#f6efe6', roughness: 0.35 });
+  const travM = std({ map: tex(marbleCanvas({ base: '#e9e1d3', vein: 'rgba(160,140,115,.45)', seed: 17, tiles: 1 }), 1, 1), roughness: 0.22 });
+  const darkMarble = std({ map: tex(marbleCanvas({ base: '#232327', vein: 'rgba(235,235,235,.55)', seed: 51, n: 1024 }), 1, 1), roughness: 0.1 });
+  const greenMarble = std({ map: tex(marbleCanvas({ base: '#24423a', vein: 'rgba(225,235,225,.5)', seed: 57, n: 512 }), 1, 1), roughness: 0.12 });
+  const lacquer = std({ color: '#ebe5da', roughness: 0.32 });
+  const velvet = std({ color: '#6e7c66', roughness: 0.92, normalMap: H.weaveN, normalScale: new T.Vector2(0.3, 0.3) });
+  const leather = std({ color: '#8a4f2a', roughness: 0.42 });
+  const greenPaint = std({ color: '#2f4a40', roughness: 0.85 });
+  const teak = H.woodMat('#9a6b45', 512, 128, false, 61, 0.6);
+  const concrete = std({ color: '#b8b2a7', roughness: 0.92 });
+  const cushionM = std({ color: '#efe8dc', roughness: 1, normalMap: H.weaveN });
+  const bronze = std({ color: '#3a332c', metalness: 0.6, roughness: 0.4 });
+  const blackGlass = std({ color: '#0d0e10', metalness: 0.4, roughness: 0.08 });
+  const basic = (c, o = {}) => keep(new T.MeshBasicMaterial({ map: keep(canvasTex(c)), ...o }));
+  // UV'si metreye göre ölçeklenen düzlem (döşemeler için)
+  const uvPlane = (w, h, mat, x, y, z, rx, ry, par, sc = 1.6) => {
+    const geo = keep(new T.PlaneGeometry(w, h)), uv = geo.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / sc, uv.getY(i) * h / sc);
+    const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, 0); par.add(m); return m;
+  };
+  // boşluklu duvar: axis 'x' → x = c sabit, a = z ekseni; 'z' → z = c sabit, a = x ekseni. holes: [a0, a1, y0, y1]
+  const wallRun = (axis, c, a0, a1, holes, par, mat = M.plaster, h0 = 0, h1 = FH) => {
+    const seg = (s0, s1, y0, y1) => { if (s1 - s0 < 0.002 || y1 - y0 < 0.002) return; if (axis === 'x') wallX(c, s0, s1, y0, y1, mat, par); else wallZ(c, s0, s1, y0, y1, mat, par); };
+    let cur = a0;
+    for (const [s0, s1, y0, y1] of holes.slice().sort((p, q) => p[0] - q[0])) { seg(cur, s0, h0, h1); seg(s0, s1, h0, y0); seg(s0, s1, y1, h1); cur = s1; }
+    seg(cur, a1, h0, h1);
+  };
+  const glazing = (axis, c, s0, s1, y0, y1, par, n = 1) => {
+    const w = s1 - s0, h = y1 - y0, mid = (s0 + s1) / 2, ym = (y0 + y1) / 2;
+    if (axis === 'x') {
+      box(0.012, h, w, glassM, c, ym, mid, par);
+      for (let i = 0; i <= n; i++) box(0.07, h, 0.05, bronze, c, ym, s0 + i * w / n, par);
+      box(0.07, 0.05, w, bronze, c, y0 + 0.025, mid, par); box(0.07, 0.05, w, bronze, c, y1 - 0.025, mid, par);
+    } else {
+      box(w, h, 0.012, glassM, mid, ym, c, par);
+      for (let i = 0; i <= n; i++) box(0.05, h, 0.07, bronze, s0 + i * w / n, ym, c, par);
+      box(w, 0.05, 0.07, bronze, mid, y0 + 0.025, c, par); box(w, 0.05, 0.07, bronze, mid, y1 - 0.025, c, par);
+    }
+  };
+  const glassLeaf = (w, h) => {
+    const g = new T.Group();
+    box(w, 0.07, 0.05, bronze, w / 2, 0.035, 0, g); box(w, 0.07, 0.05, bronze, w / 2, h - 0.035, 0, g);
+    box(0.07, h, 0.05, bronze, 0.035, h / 2, 0, g); box(0.07, h, 0.05, bronze, w - 0.035, h / 2, 0, g);
+    box(w - 0.1, 0.03, 0.03, bronze, w / 2, h * 0.38, 0, g);
+    box(w - 0.1, h - 0.1, 0.01, glassM, w / 2, h / 2, 0, g);
+    box(0.025, 0.45, 0.03, M.brass, w - 0.12, 1.05, 0.045, g);
+    return g;
+  };
+  const plant = (x, z, s, par, potM = concrete) => {
+    const g = new T.Group(); g.position.set(x, 0, z); par.add(g);
+    cyl(0.2 * s, 0.16 * s, 0.45 * s, potM, 0, 0.225 * s, 0, g, 20);
+    for (let i = 0; i < 9; i++) { const lf = new T.Mesh(keep(new T.SphereGeometry(0.13 * s, 10, 8)), M.green); lf.scale.set(1, 0.45, 1.6); lf.position.set(Math.sin(i * 2.4) * 0.18 * s, (0.7 + (i % 5) * 0.22) * s, Math.cos(i * 2.4) * 0.18 * s); lf.rotation.set(Math.sin(i) * 0.6, i, Math.cos(i) * 0.5); g.add(lf); }
+    cyl(0.012 * s, 0.018 * s, 1.1 * s, M.dark, 0, 0.9 * s, 0, g, 6);
+    return g;
+  };
+
+  return { floorM, travM, darkMarble, greenMarble, lacquer, velvet, leather, greenPaint, teak, concrete, cushionM, bronze, blackGlass, basic, uvPlane, wallRun, glazing, glassLeaf, plant };
+}
+
+// ======================= 2. KAT (yatak katı) =======================
+// Güneyde ebeveyn odası (yatağın karşısında duvara asılı TV + altında elektrikli şömine), arkasında giyinme odası ve
+// ebeveyn banyosu; kuzeyde misafir odası ve ortak banyo; hepsi merdiven holüne açılır. Dış cephe (fac) 1. kattan da görünür.
+function buildFloor2(H) {
+  const { T, M, box, cyl, keep, canvasTex, pillowGeo, PH, W, CEIL, P, WT, std, plane, wallX, wallZ, leaf, mats, K } = H;
+  const { XA, XB, ZF, UP } = P;
+  const { marbleTopM, marbleWallM, walnutM, oakM, glassM, porcelain, chrome, mirrorM, ledM, glowM, bathFloorM } = mats;
+  const { floorM, darkMarble, lacquer, velvet, leather, bronze, blackGlass, basic, uvPlane, wallRun, glazing, plant, concrete } = K;
+  const f2 = new T.Group(); f2.position.y = 2 * UP;
+  const fac = new T.Group(); fac.position.y = 2 * UP;
+  const A = {}; for (const k of ['f2hall', 'master', 'dressing', 'ensuite', 'guest', 'bath2', 'shell']) { A[k] = new T.Group(); f2.add(A[k]); }
+  const X0 = -W / 2, Z0 = -5, Z1 = 5, CH = CEIL, FH = UP;
+  const XD = 0.3, XG = 3.4, ZM = ZF, ZDE = 1.46, ZH = 2.06, XW = XD + WT / 2;
+  const taupe = std({ color: '#8c7b6b', roughness: 0.95, normalMap: H.weaveN, normalScale: new T.Vector2(0.35, 0.35) });
+  const ivory = std({ color: '#f4efe6', roughness: 1, normalMap: H.weaveN });
+  const sheetM = std({ color: '#fbfaf7', roughness: 1 });
+  const smoke = std({ color: '#4e443d', roughness: 0.45 });
+  const linen = std({ color: '#eee7da', roughness: 1, normalMap: H.weaveN });
+
+  // ---- döşemeler ve tavan ----
+  uvPlane(W / 2 - X0, ZM + WT / 2 - Z0, floorM, (X0 + W / 2) / 2, 0.002, (Z0 + ZM + WT / 2) / 2, -Math.PI / 2, 0, A.master);
+  uvPlane(XW - X0, ZDE - ZM - WT / 2, floorM, (X0 + XW) / 2, 0.002, (ZM + WT / 2 + ZDE) / 2, -Math.PI / 2, 0, A.dressing);
+  uvPlane(XW - X0, Z1 - ZDE, bathFloorM, (X0 + XW) / 2, 0.002, (ZDE + Z1) / 2, -Math.PI / 2, 0, A.ensuite, 1.2);
+  uvPlane(XA - XW, ZH - ZM - WT / 2, floorM, (XW + XA) / 2, 0.002, (ZM + WT / 2 + ZH) / 2, -Math.PI / 2, 0, A.f2hall);
+  uvPlane(XB - XA, ZH - ZF, floorM, (XA + XB) / 2, 0.002, (ZF + ZH) / 2, -Math.PI / 2, 0, A.f2hall);
+  uvPlane(XG + WT / 2 - XW, Z1 - ZH, floorM, (XW + XG + WT / 2) / 2, 0.002, (ZH + Z1) / 2, -Math.PI / 2, 0, A.guest);
+  uvPlane(XB - XG - WT / 2, Z1 - ZH, bathFloorM, (XG + WT / 2 + XB) / 2, 0.002, (ZH + Z1) / 2, -Math.PI / 2, 0, A.bath2, 1.2);
+  plane(XA - X0, Z1 - Z0, M.ceiling, (X0 + XA) / 2, CH, 0, Math.PI / 2, 0, A.shell);
+  plane(XB - XA, Z1 - ZF, M.ceiling, (XA + XB) / 2, CH, (ZF + Z1) / 2, Math.PI / 2, 0, A.shell);
+  for (const [x, z] of [[-1.9, -4.3], [1.7, -4.3], [-1.9, -1.2], [1.7, -1.2], [-1.4, 0.5], [-1.9, 3.2], [-0.6, 3.2], [1.2, 0.7], [2.6, 0.7], [1.9, 3.6], [4.4, 3.4], [4.4, -0.1]]) { const d = new T.Mesh(keep(new T.CircleGeometry(0.045, 16)), ledM); d.rotation.x = Math.PI / 2; d.position.set(x, CH - 0.004, z); A.shell.add(d); }
+
+  // ---- iç duvarlar ----
+  wallRun('z', ZM + WT / 2, X0, W / 2 + 0.01, [[-1.0, -0.2, 0, 2.4], [1.3, 2.2, 0, 2.2]], A.shell);
+  wallX(XW, ZM + WT, Z1, 0, FH, M.plaster, A.shell);
+  wallRun('z', ZDE, X0, XD, [[-1.6, -0.8, 0, 2.2]], A.shell);
+  wallRun('z', ZH, XD + WT, XB, [[1.4, 2.2, 0, 2.2], [3.62, 4.32, 0, 2.2]], A.shell);
+  wallX(XG + WT / 2, ZH + WT / 2, Z1, 0, FH, M.plaster, A.shell);
+  // kapılar (açık kanatlar)
+  { const a = leaf(0.88, 2.18, walnutM); a.position.set(1.32, 0, ZM - 0.04); a.rotation.y = Math.PI; A.master.add(a);
+    const b = leaf(0.78, 2.18, walnutM); b.position.set(-1.58, 0, ZDE + WT / 2); b.rotation.y = -Math.PI / 2; A.ensuite.add(b);
+    const c = leaf(0.78, 2.18, walnutM); c.position.set(1.42, 0, ZH + WT / 2); c.rotation.y = -Math.PI / 2; A.guest.add(c);
+    const d = leaf(0.68, 2.18, walnutM); d.position.set(3.64, 0, ZH + WT / 2); d.rotation.y = -Math.PI / 2; A.bath2.add(d); }
+  for (const [x0, z0, x1, z1, par] of [[X0, Z0 + 0.01, W / 2, Z0 + 0.01, A.master], [X0 + 0.01, Z0, X0 + 0.01, ZM, A.master], [XW + 0.07, ZM, XW + 0.07, ZH, A.f2hall]]) { const len = Math.hypot(x1 - x0, z1 - z0); const sk = box(len, 0.1, 0.015, M.white, (x0 + x1) / 2, 0.05, (z0 + z1) / 2, par); sk.rotation.y = -Math.atan2(z1 - z0, x1 - x0); }
+
+  // ---- dış cephe (1. kattan ve terastan da görünür) ----
+  const WW = [3.9, 4.6, 1.5, 2.6];
+  wallRun('x', X0 - WT / 2, Z0 - WT, Z1 + WT, [WW], fac); glazing('x', X0 - WT / 2, WW[0], WW[1], WW[2], WW[3], fac, 1);
+  const WS = [-1.9, 2.1, 0.04, 3.25];
+  wallRun('z', Z0 - WT / 2, X0 - WT, W / 2 + 0.01, [WS], fac); glazing('z', Z0 - WT / 2, WS[0], WS[1], WS[2], WS[3], fac, 4);
+  box(XB + WT - W / 2, FH, P.ZS - Z0, M.plaster, (W / 2 + XB + WT) / 2, FH / 2, (P.ZS - WT + Z0 - WT) / 2, fac);
+  const NE = [-1.85, -0.35, 1.1, 2.6], NG = [1.0, 2.8, 2.3, 3.2], NB = [4.05, 4.85, 1.9, 2.6];
+  wallRun('z', Z1 + WT / 2, X0 - WT, XB + WT, [NE, NG, NB], fac);
+  for (const h of [NE, NG, NB]) glazing('z', Z1 + WT / 2, h[0], h[1], h[2], h[3], fac, 2);
+  const EH = [-0.35, 0.55, 0.9, 2.6];
+  wallRun('x', XB + WT / 2, ZF, Z1 + WT, [EH], fac); glazing('x', XB + WT / 2, EH[0], EH[1], EH[2], EH[3], fac, 1);
+  // ebeveyn odasının önünde cam Fransız balkon korkuluğu
+  box(WS[1] - WS[0], 1.0, 0.015, glassM, (WS[0] + WS[1]) / 2, 0.5, Z0 - WT - 0.12, fac); box(WS[1] - WS[0], 0.04, 0.06, bronze, (WS[0] + WS[1]) / 2, 1.02, Z0 - WT - 0.12, fac);
+  // kat döşemesi / çatı + beyaz saçak bandı
+  box(XB - X0 + 2 * WT + 0.6, 0.3, Z1 - Z0 + 2 * WT + 0.6, M.plaster, (X0 + XB) / 2, FH - 0.15, 0, fac);
+  box(XB - X0 + 2 * WT + 0.62, 0.32, 0.04, M.white, (X0 + XB) / 2, FH - 0.15, Z1 + WT + 0.31, fac);
+  box(XB - X0 + 2 * WT + 0.62, 0.32, 0.04, M.white, (X0 + XB) / 2, FH - 0.15, Z0 - WT - 0.31, fac);
+
+  // ---- ebeveyn odası ----
+  const bz = -2.8, m = A.master;
+  // yatak başı duvarı: ceviz panel + kanallı kadife başlık
+  box(0.03, CH, 3.9, walnutM, X0 + 0.015, CH / 2, bz, m);
+  for (let i = 0; i < 6; i++) { const ch = new T.Mesh(pillowGeo(0.16, 1.45, 0.43, 0.45), taupe); ch.position.set(X0 + 0.11, 1.1, bz - 1.075 + i * 0.43); m.add(ch); }
+  { const bg = new T.Group(); bg.position.set(X0 + 1.2, 0, bz); m.add(bg);
+    box(2.25, 0.3, 2.15, walnutM, 0, 0.15, 0, bg); box(2.2, 0.02, 2.1, ledM, 0, 0.012, 0, bg).scale.set(0.98, 1, 0.98);
+    const mt = new T.Mesh(pillowGeo(2.1, 0.28, 2.02, 0.3), sheetM); mt.position.y = 0.44; bg.add(mt);
+    const dv = new T.Mesh(pillowGeo(1.6, 0.1, 2.12, 0.5), ivory); dv.position.set(0.28, 0.6, 0); bg.add(dv);
+    const tr = new T.Mesh(pillowGeo(0.55, 0.06, 2.18, 0.45), taupe); tr.position.set(0.78, 0.66, 0); bg.add(tr);
+    for (const z of [-0.5, 0.5]) { const pw = new T.Mesh(pillowGeo(0.32, 0.22, 0.68, 0.85), sheetM); pw.position.set(-0.8, 0.72, z); pw.rotation.z = 0.35; bg.add(pw); const pw2 = new T.Mesh(pillowGeo(0.28, 0.2, 0.64, 0.85), ivory); pw2.position.set(-0.62, 0.7, z); pw2.rotation.z = 0.3; bg.add(pw2); }
+    for (const [z, mm] of [[-0.3, velvet], [0.3, M.pillow1]]) { const dp = new T.Mesh(pillowGeo(0.14, 0.36, 0.4, 0.85), mm); dp.position.set(-0.42, 0.76, z); dp.rotation.z = 0.25; bg.add(dp); }
+    const bench = new T.Mesh(pillowGeo(0.45, 0.2, 1.6, 0.5), velvet); bench.position.set(1.42, 0.42, 0); bg.add(bench);
+    for (const z of [-0.7, 0.7]) for (const dx of [-0.17, 0.17]) cyl(0.015, 0.012, 0.32, M.brass, 1.42 + dx, 0.16, z, bg, 8);
+  }
+  for (const s of [-1, 1]) {
+    const z = bz + s * 1.42, nx = X0 + 0.3;
+    box(0.5, 0.42, 0.55, walnutM, nx, 0.41, z, m); box(0.52, 0.03, 0.57, marbleTopM, nx, 0.635, z, m); box(0.012, 0.012, 0.25, M.brass, nx + 0.255, 0.5, z, m);
+    cyl(0.004, 0.004, CH - 1.35, M.brass, nx + 0.05, (CH + 1.35) / 2, z, m, 4);
+    const gb = new T.Mesh(keep(new T.SphereGeometry(0.11, 20, 14)), glowM); gb.position.set(nx + 0.05, 1.25, z); m.add(gb);
+    box(0.16, 0.025, 0.12, std({ color: s > 0 ? '#2f4d6b' : '#8b2e2e' }), nx - 0.02, 0.665, z + 0.05, m);
+  }
+  // halı
+  { const rc = document.createElement('canvas'); rc.width = rc.height = 512; const x = rc.getContext('2d');
+    x.fillStyle = '#d9cfc0'; x.fillRect(0, 0, 512, 512); x.strokeStyle = 'rgba(120,100,80,.25)'; for (let i = 0; i < 512; i += 3) { x.beginPath(); x.moveTo(0, i); x.lineTo(512, i + Math.sin(i) * 3); x.stroke(); }
+    x.strokeStyle = '#b5a48b'; x.lineWidth = 8; x.strokeRect(20, 20, 472, 472);
+    plane(3.2, 3.8, std({ map: keep(canvasTex(rc)), roughness: 1, normalMap: H.weaveN }), X0 + 1.85, 0.005, bz, -Math.PI / 2, 0, m); }
+  // TV duvarı (çekirdeğin batı yüzü): ceviz çıta panel, duvara asılı TV, altında elektrikli şömine
+  { const n = 30, len = 3.9, sl = new T.InstancedMesh(keep(new T.BoxGeometry(0.03, CH, 0.06)), walnutM, n), m4 = new T.Matrix4();
+    for (let i = 0; i < n; i++) { m4.makeTranslation(W / 2 - 0.03, CH / 2, bz - len / 2 + (i + 0.5) * len / n); sl.setMatrixAt(i, m4); }
+    m.add(sl); box(0.02, CH, len, smoke, W / 2 - 0.006, CH / 2, bz, m);
+    box(0.045, 1.0, 1.72, M.black, W / 2 - 0.075, 1.62, bz, m);
+    const tc = document.createElement('canvas'); tc.width = 640; tc.height = 360; const x = tc.getContext('2d');
+    const g = x.createLinearGradient(0, 0, 0, 360); g.addColorStop(0, '#13233f'); g.addColorStop(0.6, '#3f5f8a'); g.addColorStop(1, '#0e1726'); x.fillStyle = g; x.fillRect(0, 0, 640, 360);
+    x.fillStyle = '#f3f1e8'; x.beginPath(); x.arc(470, 90, 40, 0, 7); x.fill(); x.fillStyle = '#13233f'; x.beginPath(); x.arc(490, 80, 38, 0, 7); x.fill();
+    x.fillStyle = '#0b111d'; x.beginPath(); x.moveTo(0, 300); x.lineTo(160, 220); x.lineTo(300, 280); x.lineTo(450, 200); x.lineTo(640, 290); x.lineTo(640, 360); x.lineTo(0, 360); x.fill();
+    plane(1.66, 0.93, basic(tc, { color: '#d0d0d0' }), W / 2 - 0.1, 1.62, bz, 0, -Math.PI / 2, m);
+    box(0.085, 0.52, 1.58, blackGlass, W / 2 - 0.07, 0.62, bz, m);
+    const fc = document.createElement('canvas'); fc.width = 512; fc.height = 128; const fx = fc.getContext('2d');
+    for (let i = 0; i < 34; i++) { const px = 12 + i * 14.6, ht = 55 + Math.sin(i * 1.3) * 20 + (i % 4) * 6; const gg = fx.createRadialGradient(px, 124, 2, px, 124 - ht * 0.4, ht); gg.addColorStop(0, 'rgba(255,245,200,1)'); gg.addColorStop(0.35, 'rgba(255,140,40,.9)'); gg.addColorStop(1, 'rgba(150,25,0,0)'); fx.fillStyle = gg; fx.beginPath(); fx.ellipse(px, 124 - ht * 0.45, 9, ht * 0.55, 0, 0, 7); fx.fill(); }
+    plane(1.46, 0.36, basic(fc, { transparent: true, blending: T.AdditiveBlending, depthWrite: false }), W / 2 - 0.115, 0.6, bz, 0, -Math.PI / 2, m);
+    const logs = new T.Mesh(keep(new T.BoxGeometry(0.03, 0.03, 1.36)), std({ color: '#ff8a3a', emissive: '#ff5a10', emissiveIntensity: 0.8 })); logs.position.set(W / 2 - 0.12, 0.42, bz); m.add(logs);
+    box(0.02, 0.02, 1.6, M.brass, W / 2 - 0.115, 0.89, bz, m); }
+  // pencere önü okuma köşesi: şezlong koltuk, puf, ayaklı lamba, bitki
+  { const g = new T.Group(); g.position.set(1.4, 0, -4.15); g.rotation.y = -2.3; m.add(g);
+    const s1 = new T.Mesh(pillowGeo(0.8, 0.22, 0.78, 0.55), ivory); s1.position.y = 0.4; g.add(s1);
+    const b1 = new T.Mesh(pillowGeo(0.8, 0.75, 0.22, 0.6), ivory); b1.position.set(0, 0.82, -0.32); b1.rotation.x = -0.25; g.add(b1);
+    for (const sx of [-0.42, 0.42]) { const a1 = new T.Mesh(pillowGeo(0.12, 0.28, 0.72, 0.5), ivory); a1.position.set(sx, 0.6, 0); g.add(a1); }
+    for (const [lx, lz] of [[-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3], [0.3, 0.3]]) cyl(0.016, 0.012, 0.3, walnutM, lx, 0.15, lz, g, 8);
+    const ot = new T.Mesh(pillowGeo(0.55, 0.3, 0.45, 0.6), ivory); ot.position.set(0, 0.22, 0.8); g.add(ot);
+    const thr = new T.Mesh(pillowGeo(0.6, 0.04, 0.4, 0.4), taupe); thr.position.set(0.05, 0.53, 0.05); thr.rotation.y = 0.4; g.add(thr); }
+  { cyl(0.14, 0.16, 0.03, M.brass, 0.7, 0.015, -4.55, m, 20); cyl(0.012, 0.012, 1.6, M.brass, 0.7, 0.8, -4.55, m, 8);
+    const sh = new T.Mesh(keep(new T.CylinderGeometry(0.15, 0.2, 0.25, 26, 1, true)), std({ color: '#f3ead8', emissive: '#8a6a3a', emissiveIntensity: 0.8, side: T.DoubleSide })); sh.position.set(0.7, 1.65, -4.55); m.add(sh); }
+  plant(-2.05, -4.55, 1.2, m);
+  for (const x of [WS[0] - 0.12, WS[1] + 0.12]) { const cu = new T.Mesh(pillowGeo(0.3, CH - 0.15, 0.12, 0.3), linen); cu.position.set(x, (CH - 0.15) / 2, Z0 + 0.12); m.add(cu); }
+  { const ring = new T.Group(); ring.position.set(X0 + 1.6, CH, bz); m.add(ring);
+    for (const r2 of [0.45, 0.3]) { const tr = new T.Mesh(keep(new T.TorusGeometry(r2, 0.012, 8, 56)), M.brass); tr.rotation.x = Math.PI / 2; tr.position.y = -0.55 - (0.45 - r2) * 0.6; ring.add(tr); }
+    for (const sx of [-0.4, 0.4]) cyl(0.004, 0.004, 0.55, M.brass, sx, -0.275, 0, ring, 4);
+    for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283, gb = new T.Mesh(keep(new T.SphereGeometry(0.045, 12, 8)), glowM); gb.position.set(Math.cos(a) * 0.45, -0.6, Math.sin(a) * 0.45); ring.add(gb); }
+    const L = new T.PointLight('#ffdcb4', 45 * PH.lamps, 0, 1.6); L.position.y = -0.9; ring.add(L); }
+
+  // ---- giyinme odası: cam kapaklı ışıklı dolaplar, ayakkabı rafları, mücevher adası, boy aynası ----
+  { const g = A.dressing, z0 = ZM + WT, z1 = ZDE - WT / 2, zl = z1 - z0, zc = (z0 + z1) / 2;
+    box(0.02, 2.7, zl, smoke, X0 + 0.01, 1.35, zc, g);
+    for (const y of [0.02, 2.68]) box(0.6, 0.04, zl, smoke, X0 + 0.3, y, zc, g);
+    for (const z of [z0 + 0.02, z1 - 0.02]) box(0.6, 2.7, 0.04, smoke, X0 + 0.3, 1.35, z, g);
+    box(0.58, 0.03, zl - 0.06, smoke, X0 + 0.3, 1.42, zc, g);
+    const cols = ['#f3efe6', '#1f2937', '#b9a58f', '#7a3a4a', '#e8dccb', '#30475e', '#c9b79a', '#2b2b2b'];
+    const cl = new T.InstancedMesh(keep(new T.BoxGeometry(0.35, 0.95, 0.03)), std({ color: '#ffffff', roughness: 0.95 }), 28), m4 = new T.Matrix4();
+    for (let i = 0; i < 28; i++) { const row = i < 14 ? 0 : 1, k = i % 14; m4.makeTranslation(X0 + 0.32, row ? 1.95 : 0.95, z0 + 0.08 + k * (zl - 0.16) / 13); cl.setMatrixAt(i, m4); cl.setColorAt(i, new T.Color(cols[(i * 3) % cols.length])); }
+    g.add(cl);
+    for (const y of [1.45, 2.45]) cyl(0.01, 0.01, zl - 0.06, chrome, X0 + 0.32, y, zc, g, 8).rotation.x = Math.PI / 2;
+    box(0.01, 2.6, zl - 0.04, keep(new T.MeshBasicMaterial({ color: '#dfe9e6', transparent: true, opacity: 0.07, depthWrite: false })), X0 + 0.605, 1.35, zc, g);
+    for (const y of [0.42, 1.48, 2.62]) box(0.01, 0.01, zl - 0.06, ledM, X0 + 0.59, y, zc, g);
+    // doğu duvarı: açık raflar (ayakkabı ve çanta)
+    box(0.02, 2.5, zl, lacquer, XD - 0.01, 1.25, zc, g);
+    for (const z of [z0 + 0.02, z1 - 0.02]) box(0.42, 2.5, 0.04, lacquer, XD - 0.21, 1.25, z, g);
+    const sh = new T.InstancedMesh(keep(new T.BoxGeometry(0.22, 0.09, 0.1)), std({ color: '#ffffff', roughness: 0.5 }), 40);
+    for (let i = 0; i < 40; i++) { const r = Math.floor(i / 8), k = i % 8; m4.makeTranslation(XD - 0.24, 0.35 + r * 0.32, z0 + 0.12 + k * (zl - 0.24) / 7); sh.setMatrixAt(i, m4); sh.setColorAt(i, new T.Color(['#1a1a1a', '#8b2e2e', '#c9b79a', '#f3efe6', '#5a3a2a'][(i * 7) % 5])); }
+    g.add(sh);
+    for (let r = 0; r < 7; r++) box(0.4, 0.015, zl - 0.02, std({ color: '#d9d1c4' }), XD - 0.21, 0.29 + r * 0.32, zc, g);
+    // mücevher adası
+    box(0.95, 0.88, 0.5, walnutM, -1.15, 0.44, zc, g); box(0.97, 0.03, 0.52, glassM, -1.15, 0.9, zc, g);
+    for (let i = 0; i < 5; i++) { const gg = new T.Mesh(keep(new T.TorusGeometry(0.03, 0.006, 6, 16)), M.brass); gg.position.set(-1.5 + i * 0.17, 0.86, zc); gg.rotation.x = Math.PI / 2; g.add(gg); }
+    const pf = new T.Mesh(pillowGeo(0.5, 0.36, 0.5, 0.9), velvet); pf.position.set(-0.3, 0.2, zc - 0.25); g.add(pf);
+    const mr = box(0.6, 2.0, 0.015, mirrorM, -0.25, 1.05, z1 - 0.012, g); void mr; box(0.64, 2.04, 0.012, M.brass, -0.25, 1.05, z1 - 0.004, g);
+    const cg = new T.Group(); cg.position.set(-1.15, CH, zc); g.add(cg);
+    cyl(0.004, 0.004, 0.6, M.brass, 0, -0.3, 0, cg, 4);
+    for (let i = 0; i < 9; i++) { const gb = new T.Mesh(keep(new T.SphereGeometry(0.05, 12, 8)), glowM); gb.position.set(Math.cos(i * 2.4) * 0.18, -0.65 - (i % 3) * 0.08, Math.sin(i * 2.4) * 0.18); cg.add(gb); }
+    const L = new T.PointLight('#ffe6c4', 16 * PH.lamps, 0, 1.6); L.position.set(-1.15, 2.6, zc); g.add(L); }
+
+  // ---- ebeveyn banyosu: ayaklı küvet (pencere önünde), çift lavabo, yağmur duş, WC ----
+  { const g = A.ensuite, z0 = ZDE + WT / 2, bH = CH;
+    box(0.02, bH, Z1 - z0, marbleWallM, X0 + 0.01, bH / 2, (z0 + Z1) / 2, g);
+    { const w0 = -1.85, w1 = -0.35, y0 = 1.1, y1 = 2.6, zz = Z1 - 0.01;
+      box(w0 - X0, bH, 0.02, marbleWallM, (X0 + w0) / 2, bH / 2, zz, g); box(XD - w1, bH, 0.02, marbleWallM, (w1 + XD) / 2, bH / 2, zz, g);
+      box(w1 - w0, y0, 0.02, marbleWallM, (w0 + w1) / 2, y0 / 2, zz, g); box(w1 - w0, bH - y1, 0.02, marbleWallM, (w0 + w1) / 2, (y1 + bH) / 2, zz, g); }
+    box(0.02, 1.2, Z1 - z0, marbleWallM, XD - 0.01, 0.6, (z0 + Z1) / 2, g);
+    const tub = new T.Mesh(keep(new T.CylinderGeometry(0.44, 0.38, 0.58, 48)), porcelain); tub.scale.set(1.95, 1, 1); tub.position.set(-1.15, 0.29, 4.4); g.add(tub);
+    const water = new T.Mesh(keep(new T.CircleGeometry(0.4, 40)), std({ color: '#cfe3e4', roughness: 0.05, transparent: true, opacity: 0.85 })); water.scale.set(1.95, 1, 1); water.rotation.x = -Math.PI / 2; water.position.set(-1.15, 0.5, 4.4); g.add(water);
+    const rim = new T.Mesh(keep(new T.TorusGeometry(0.42, 0.025, 8, 48)), porcelain); rim.scale.set(1.95, 1, 1); rim.rotation.x = Math.PI / 2; rim.position.set(-1.15, 0.58, 4.4); g.add(rim);
+    cyl(0.018, 0.018, 1.0, M.brass, -0.05, 0.5, 4.4, g, 10); const sp = box(0.22, 0.02, 0.02, M.brass, -0.15, 1.0, 4.4, g); void sp;
+    const tw = new T.Mesh(pillowGeo(0.45, 0.06, 0.32, 0.5), std({ color: '#efe9de', roughness: 1, normalMap: H.weaveN })); tw.position.set(-1.15, 0.62, 4.0); g.add(tw);
+    // çift lavabo (batı duvarı)
+    const vg = new T.Group(); vg.position.set(X0 + 0.28, 0, 2.95); g.add(vg);
+    box(0.5, 0.34, 1.7, walnutM, 0, 0.62, 0, vg); box(0.54, 0.04, 1.74, marbleTopM, 0, 0.81, 0, vg); box(0.4, 0.006, 1.5, ledM, -0.02, 0.447, 0, vg);
+    for (const zz of [-0.42, 0.42]) {
+      const bowl = new T.Mesh(keep(new T.SphereGeometry(0.19, 32, 16, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2)), porcelain); bowl.scale.set(1, 0.5, 1); bowl.position.set(0.02, 0.93, zz); vg.add(bowl);
+      cyl(0.014, 0.014, 0.3, M.brass, -0.2, 1.07, zz, vg, 10); box(0.17, 0.02, 0.02, M.brass, -0.12, 1.21, zz, vg);
+      const mr = new T.Mesh(keep(new T.CircleGeometry(0.33, 40)), mirrorM); mr.position.set(-0.24, 1.6, zz); mr.rotation.y = Math.PI / 2; vg.add(mr);
+      const fr = new T.Mesh(keep(new T.TorusGeometry(0.34, 0.018, 8, 48)), M.brass); fr.position.set(-0.235, 1.6, zz); fr.rotation.y = Math.PI / 2; vg.add(fr);
+    }
+    for (const zz of [-0.85, 0, 0.85]) { cyl(0.035, 0.035, 0.24, glowM, -0.16, 1.65, zz, vg, 14); box(0.08, 0.03, 0.03, M.brass, -0.21, 1.65, zz, vg); }
+    // cam yağmur duşu (güneydoğu köşe)
+    const sx0 = -0.6, sz1 = 2.75;
+    box(0.012, 2.1, sz1 - z0 - 0.3, glassM, sx0, 1.05, z0 + 0.3 + (sz1 - z0 - 0.3) / 2 - 0.0, g);
+    box(XD - sx0, 2.1, 0.012, glassM, (sx0 + XD) / 2 + 0.15, 1.05, sz1, g).scale.x = 0.7;
+    plane(XD - sx0, sz1 - z0, std({ color: '#3d3b39', roughness: 0.5 }), (sx0 + XD) / 2, 0.004, (z0 + sz1) / 2, -Math.PI / 2, 0, g);
+    box(XD - sx0, bH, 0.02, marbleWallM, (sx0 + XD) / 2, bH / 2, z0 + 0.01, g); box(0.02, bH, sz1 - z0, marbleWallM, XD - 0.024, bH / 2, (z0 + sz1) / 2, g);
+    box(0.32, 0.015, 0.32, M.brass, (sx0 + XD) / 2, 2.35, (z0 + sz1) / 2, g); box(0.02, 0.02, 0.3, M.brass, (sx0 + XD) / 2, 2.37, (z0 + sz1) / 2 - 0.3, g);
+    box(0.36, 0.06, 0.8, marbleTopM, XD - 0.2, 0.45, (z0 + sz1) / 2, g);
+    // WC (doğu duvarı)
+    const tg = new T.Group(); tg.position.set(XD - 0.01, 0, 3.85); tg.rotation.y = -Math.PI / 2; g.add(tg);
+    const bw = new T.Mesh(pillowGeo(0.36, 0.3, 0.52, 0.75), porcelain); bw.position.set(0, 0.4, 0.32); tg.add(bw);
+    const st = new T.Mesh(pillowGeo(0.38, 0.04, 0.46, 0.8), porcelain); st.position.set(0, 0.57, 0.33); tg.add(st);
+    box(0.2, 0.13, 0.012, M.brass, 0, 1.0, 0.01, tg);
+    plant(-0.1, 4.75, 0.9, g, std({ color: '#e7e1d8', roughness: 0.5 }));
+    const L = new T.PointLight('#fff0dc', 22 * PH.lamps, 0, 1.6); L.position.set(-1.1, 2.7, 3.3); g.add(L); }
+
+  // ---- misafir odası ----
+  { const g = A.guest, bx = (XW + XG) / 2 + 0.05;
+    const hb = new T.Mesh(pillowGeo(1.85, 1.15, 0.16, 0.45), velvet); hb.position.set(bx, 1.0, Z1 - 0.1); g.add(hb);
+    box(1.75, 0.3, 2.05, oakM, bx, 0.15, Z1 - 1.1, g);
+    const mt = new T.Mesh(pillowGeo(1.62, 0.26, 1.98, 0.3), sheetM); mt.position.set(bx, 0.43, Z1 - 1.12); g.add(mt);
+    const dv = new T.Mesh(pillowGeo(1.7, 0.08, 1.45, 0.5), std({ color: '#d9cdbd', roughness: 1, normalMap: H.weaveN })); dv.position.set(bx, 0.58, Z1 - 1.45); g.add(dv);
+    for (const dx of [-0.4, 0.4]) { const pw = new T.Mesh(pillowGeo(0.62, 0.2, 0.3, 0.85), sheetM); pw.position.set(bx + dx, 0.68, Z1 - 0.35); pw.rotation.x = -0.35; g.add(pw); }
+    for (const sx of [-1, 1]) { const nx = bx + sx * 1.15; box(0.42, 0.5, 0.4, oakM, nx, 0.25, Z1 - 0.28, g); cyl(0.06, 0.08, 0.22, std({ color: '#cdbfa8', roughness: 0.4 }), nx, 0.61, Z1 - 0.28, g, 16);
+      const sh = new T.Mesh(keep(new T.CylinderGeometry(0.11, 0.14, 0.18, 24, 1, true)), std({ color: '#f3ead8', emissive: '#8a6a3a', emissiveIntensity: 0.8, side: T.DoubleSide })); sh.position.set(nx, 0.82, Z1 - 0.28); g.add(sh); }
+    box(0.85, 2.4, 0.6, lacquer, XW + 0.48, 1.2, ZH + WT / 2 + 0.3, g);
+    for (const z of [-0.01, 0.01]) box(0.01, 0.6, 0.01, M.brass, XW + 0.48 + z * 4, 1.2, ZH + WT / 2 + 0.605, g);
+    const ac = new T.Group(); ac.position.set(XG - 0.45, 0, ZH + 0.55); ac.rotation.y = -0.6; g.add(ac);
+    const s1 = new T.Mesh(pillowGeo(0.62, 0.2, 0.6, 0.5), leather); s1.position.y = 0.38; ac.add(s1);
+    const b1 = new T.Mesh(pillowGeo(0.62, 0.5, 0.16, 0.5), leather); b1.position.set(0, 0.68, -0.24); ac.add(b1);
+    for (const [lx, lz] of [[-0.25, -0.22], [0.25, -0.22], [-0.25, 0.22], [0.25, 0.22]]) cyl(0.014, 0.01, 0.27, M.brass, lx, 0.135, lz, ac, 8);
+    { const rc = document.createElement('canvas'); rc.width = rc.height = 256; const x = rc.getContext('2d'); x.fillStyle = '#c9b79a'; x.fillRect(0, 0, 256, 256); x.strokeStyle = '#a28b6d'; x.lineWidth = 6; for (let i = -256; i < 512; i += 32) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i + 128, 256); x.stroke(); }
+      plane(2.2, 1.6, std({ map: keep(canvasTex(rc)), roughness: 1 }), bx, 0.005, Z1 - 1.9, -Math.PI / 2, 0, g); }
+    const ar = document.createElement('canvas'); ar.width = 400; ar.height = 300; const x = ar.getContext('2d'); const gg = x.createLinearGradient(0, 0, 400, 300); gg.addColorStop(0, '#9fb5a0'); gg.addColorStop(1, '#e7d7c0'); x.fillStyle = gg; x.fillRect(0, 0, 400, 300); x.fillStyle = 'rgba(60,70,60,.6)'; x.beginPath(); x.moveTo(0, 220); x.quadraticCurveTo(200, 120, 400, 210); x.lineTo(400, 300); x.lineTo(0, 300); x.fill();
+    plane(0.9, 0.68, std({ map: keep(canvasTex(ar)), roughness: 0.8 }), XG - 0.015, 1.65, 3.8, 0, -Math.PI / 2, g); box(0.02, 0.72, 0.94, M.brass, XG - 0.008, 1.65, 3.8, g);
+    const L = new T.PointLight('#ffe2bf', 20 * PH.lamps, 0, 1.6); L.position.set(bx, 2.8, 3.4); g.add(L); }
+
+  // ---- ortak banyo ----
+  { const g = A.bath2, x0 = XG + WT / 2, z0 = ZH + WT / 2;
+    box(0.02, CH, Z1 - z0, marbleWallM, XB - 0.01, CH / 2, (z0 + Z1) / 2, g); box(XB - x0, CH, 0.02, marbleWallM, (x0 + XB) / 2, CH / 2, Z1 - 0.01, g);
+    box(0.02, 1.2, Z1 - z0, marbleWallM, x0 + 0.01, 0.6, (z0 + Z1) / 2, g);
+    const vg = new T.Group(); vg.position.set(XB - 0.26, 0, 2.95); g.add(vg);
+    box(0.48, 0.32, 1.0, walnutM, 0, 0.62, 0, vg); box(0.52, 0.04, 1.04, marbleTopM, 0, 0.8, 0, vg); box(0.38, 0.006, 0.9, ledM, 0.02, 0.457, 0, vg);
+    const bowl = new T.Mesh(keep(new T.SphereGeometry(0.19, 32, 16, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2)), porcelain); bowl.scale.set(1, 0.5, 1); bowl.position.set(-0.02, 0.92, 0); vg.add(bowl);
+    cyl(0.014, 0.014, 0.3, M.brass, 0.18, 1.06, 0, vg, 10); box(0.17, 0.02, 0.02, M.brass, 0.1, 1.2, 0, vg);
+    box(0.02, 0.9, 0.95, ledM, 0.25, 1.62, 0, vg); box(0.02, 0.86, 0.91, mirrorM, 0.235, 1.62, 0, vg);
+    const tg = new T.Group(); tg.position.set(x0 + 0.01, 0, 3.55); tg.rotation.y = Math.PI / 2; g.add(tg);
+    const bw = new T.Mesh(pillowGeo(0.36, 0.3, 0.52, 0.75), porcelain); bw.position.set(0, 0.4, 0.32); tg.add(bw);
+    const st = new T.Mesh(pillowGeo(0.38, 0.04, 0.46, 0.8), porcelain); st.position.set(0, 0.57, 0.33); tg.add(st);
+    box(0.2, 0.13, 0.012, M.brass, 0, 1.0, 0.01, tg);
+    const sz0 = 4.0; box(XB - x0 - 0.35, 2.1, 0.012, glassM, x0 + (XB - x0 - 0.35) / 2, 1.05, sz0, g);
+    plane(XB - x0, Z1 - sz0, std({ color: '#3d3b39', roughness: 0.5 }), (x0 + XB) / 2, 0.004, (sz0 + Z1) / 2, -Math.PI / 2, 0, g);
+    box(0.28, 0.015, 0.28, M.brass, (x0 + XB) / 2, 2.3, (sz0 + Z1) / 2, g);
+    for (let i = 0; i < 5; i++) box(0.02, 0.02, 0.45, M.brass, x0 + 0.05, 0.5 + i * 0.18, 2.5, g);
+    const tw = new T.Mesh(pillowGeo(0.06, 0.5, 0.4, 0.35), std({ color: '#e9e2d6', roughness: 1, normalMap: H.weaveN })); tw.position.set(x0 + 0.09, 0.95, 2.5); g.add(tw);
+    const L = new T.PointLight('#fff0dc', 14 * PH.lamps, 0, 1.6); L.position.set((x0 + XB) / 2, 2.7, 3.4); g.add(L); }
+
+  // ---- hol: konsol, tablo, yolluk, sarkıtlar ----
+  { const g = A.f2hall;
+    box(1.0, 0.04, 0.38, marbleTopM, 2.95, 0.82, ZH - WT / 2 - 0.2, g); box(0.96, 0.3, 0.34, walnutM, 2.95, 0.65, ZH - WT / 2 - 0.2, g);
+    for (const dx of [-0.45, 0.45]) box(0.03, 0.5, 0.03, M.brass, 2.95 + dx, 0.25, ZH - WT / 2 - 0.2, g);
+    cyl(0.08, 0.06, 0.3, std({ color: '#2f3a40', roughness: 0.25 }), 2.75, 1.0, ZH - WT / 2 - 0.2, g, 18);
+    const ac = document.createElement('canvas'); ac.width = 500; ac.height = 360; const x = ac.getContext('2d');
+    x.fillStyle = '#f0e8da'; x.fillRect(0, 0, 500, 360); x.strokeStyle = '#2a2a2a'; x.lineWidth = 5; for (let i = 0; i < 5; i++) { x.beginPath(); x.arc(150 + i * 50, 180, 60 + i * 12, Math.PI * 0.9, Math.PI * 2.1); x.stroke(); } x.fillStyle = '#c98f6e'; x.beginPath(); x.arc(340, 150, 40, 0, 7); x.fill();
+    plane(1.3, 0.94, std({ map: keep(canvasTex(ac)), roughness: 0.8 }), XW + WT / 2 + 0.012, 1.7, 0.75, 0, Math.PI / 2, g); box(0.02, 0.98, 1.34, M.brass, XW + WT / 2 + 0.004, 1.7, 0.75, g);
+    const rc = document.createElement('canvas'); rc.width = 512; rc.height = 160; const rx = rc.getContext('2d'); rx.fillStyle = '#cdbfa8'; rx.fillRect(0, 0, 512, 160); rx.strokeStyle = '#7a6a55'; rx.lineWidth = 6; rx.strokeRect(12, 12, 488, 136);
+    plane(2.9, 0.9, std({ map: keep(canvasTex(rc)), roughness: 1 }), 2.0, 0.005, 0.75, -Math.PI / 2, 0, g);
+    for (const x2 of [1.2, 2.8]) { cyl(0.004, 0.004, 0.8, M.brass, x2, CH - 0.4, 0.75, g, 4); const gb = new T.Mesh(keep(new T.SphereGeometry(0.13, 20, 14)), glowM); gb.position.set(x2, CH - 0.92, 0.75); g.add(gb); }
+    plant(XB - 0.35, -0.12, 1.0, g);
+    const L = new T.PointLight('#ffe2bf', 24 * PH.lamps, 0, 1.6); L.position.set(2.0, 2.8, 0.75); g.add(L); }
+
+  for (const [k, g] of Object.entries(A)) g.traverse(o => { if (o.isMesh && k !== 'shell') o.userData.spot = k; });
+  return { f2, fac };
 }
 
 // Bölgeler ve kapılar (gezinme rotası için)
 export function zoneGraph(W, DOOR) {
   const P = LOWER(W);
   const zoneOf = p => {
+    if ((p.y ?? 1.6) > 2 * P.UP + 0.4) {
+      if (p.x < W / 2 + 0.06 && p.z < P.ZF + 0.06) return 'master';
+      if (p.x < 0.36) return p.z < 1.46 ? 'dressing' : 'ensuite';
+      return p.z > 2.06 ? (p.x < 3.46 ? 'guest' : 'bath2') : 'f2hall';
+    }
     if ((p.y ?? 1.6) > P.UP + 0.4) return p.z > 5.06 ? 'terrace' : (p.x > W / 2 + 0.06 && p.z > P.ZB + 0.06 && p.z < 3.46) ? 'wc1' : 'f1';
     return p.x < -W / 2 ? 'garden' : p.x <= W / 2 + 0.06 ? 'study' : p.z > P.ZB + 0.06 ? 'bath' : 'hall';
   };
@@ -714,6 +972,11 @@ export function zoneGraph(W, DOOR) {
     ['hall', [P.bathDoor.x, P.ZB - 0.6], 'bath', [P.bathDoor.x, P.ZB + 0.7]],
     ['f1', [3.16, P.ZB - 0.6], 'wc1', [3.16, P.ZB + 0.6]],
     ['f1', [1.9, 4.2], 'terrace', [1.9, 5.9]],
+    ['f2hall', [1.75, 0.15], 'master', [1.75, -1.3]],
+    ['master', [-0.6, -1.3], 'dressing', [-0.6, 0.05]],
+    ['dressing', [-1.2, 0.95], 'ensuite', [-1.2, 2.05]],
+    ['f2hall', [1.8, 1.4], 'guest', [1.8, 2.8]],
+    ['f2hall', [3.97, 1.4], 'bath2', [3.97, 2.8]],
   ];
   function route(from, to) {
     if (from === to) return [];

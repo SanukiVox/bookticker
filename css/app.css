@@ -909,3 +909,8 @@ body:has(.sheet-backdrop) .amb-pill { display: none !important; }
 .hall-views { display: contents; }
 .hall-fade { position: absolute; inset: 0; background: #0b0806; opacity: 0; pointer-events: none; transition: opacity .35s ease; z-index: 5; }
 .hall-fade.on { opacity: 1; }
+
+/* Çok katlı ev: alt çubuk tek satır, yana kaydırılır */
+.hall-bar { flex-wrap: nowrap; overflow-x: auto; justify-content: safe center; pointer-events: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding: 4px 12px; }
+.hall-bar::-webkit-scrollbar { display: none; }
+.hall-bar .hall-btn { flex: 0 0 auto; }
