@@ -161,7 +161,7 @@ export function openTranslate(text, { lang = 'orig', onClose } = {}) {
   text = clean(text);
   if (!text) return;
   // Orijinali okurken Türkçeye, çeviriyi okurken İngilizceye
-  const to = lang === 'tr' ? 'en' : 'tr';
+  const to = (lang === 'tr' || /[ğışĞİŞ]/.test(text)) ? 'en' : 'tr';
   const from = to === 'tr' ? 'en' : 'tr';
   const single = !/\s/.test(text) && text.length < 40;
   const q = encodeURIComponent(text);
@@ -229,9 +229,9 @@ export function watchSelection(stage, mount, { lang = () => 'orig', onSave, isSa
   const hide = () => { card.classList.add('hidden'); shownFor = ''; };
   const show = async text => {
     shownFor = text;
-    // Türkçe metin (dosya Türkçe işaretli ya da metinde ğ/ı/ş var): sözlük yok, yalnız vurgula / not / kopyala
-    if (lang() === 'tr' || TR_TEXT.test(`${text} ${ctxNow}`)) return showTr(text);
-    const to = lang() === 'tr' ? 'en' : 'tr', from = to === 'tr' ? 'en' : 'tr';
+    // Türkçe metin (dosya Türkçe işaretli ya da metinde ğ/ı/ş var) İngilizceye, İngilizce metin Türkçeye çevrilir
+    const isTr = lang() === 'tr' || TR_TEXT.test(`${text} ${ctxNow}`);
+    const to = isTr ? 'en' : 'tr', from = isTr ? 'tr' : 'en';
     const single = !/\s/.test(text) && text.length < 40;
     const q = encodeURIComponent(text);
     trNow = '';
@@ -251,7 +251,7 @@ export function watchSelection(stage, mount, { lang = () => 'orig', onSave, isSa
     card.querySelector('.sel-save')?.addEventListener('click', async e => {
       const btn = e.currentTarget;
       if (isSaved?.(text)) return;
-      await onSave({ w: text, t: trNow, ctx, lang: lang() });
+      await onSave({ w: text, t: trNow, ctx, lang: isTr ? 'tr' : lang() });
       btn.textContent = '✓ Defterde';
       toast('📒 Deftere eklendi');
     });
@@ -263,6 +263,7 @@ export function watchSelection(stage, mount, { lang = () => 'orig', onSave, isSa
       ? `<b>${esc(res.main)}</b>${single && res.alts.length ? `<div class="small muted">${res.alts.slice(0, 2).map(a => `${esc(POS[a.pos] || a.pos)}: ${esc(a.words.slice(0, 4).join(', '))}`).join(' · ')}</div>` : ''}`
       : '<span class="muted">Çeviri alınamadı; DeepL ya da Google düğmesini kullan.</span>';
   };
+  // eslint-disable-next-line no-unused-vars
   const showTr = text => {
     card.innerHTML = `<div class="sel-row"><div class="sel-src">${esc(text.length > 160 ? `${text.slice(0, 160)}…` : text)}</div><button class="sel-x" aria-label="Kapat">✕</button></div>
       ${onHighlight ? `<div class="sel-acts"><button data-hl="yellow"><i style="background:#ffd84d"></i>Vurgula</button><button data-hl="green"><i style="background:#8fdc8f"></i></button><button data-hl="blue"><i style="background:#8cc8ff"></i></button><button data-hl="pink"><i style="background:#ffa3c4"></i></button><button data-note>📝 Not</button></div>` : ''}

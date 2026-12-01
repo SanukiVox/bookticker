@@ -3,7 +3,7 @@ import { state, getBook, saveBook, saveSettings, displayTitle, statusInfo } from
 import { db } from '../db.js';
 import { esc, ICON, sheet, toast, $, $$ } from '../ui.js';
 import { getFileBlob, addReadingTime, formatDuration, slotBook, slotFile, langLabel, realBook } from '../files.js';
-import { watchSelection, SEL_DELAYS } from './wordpick.js';
+import { watchSelection, SEL_DELAYS, openTranslate } from './wordpick.js';
 import { addWord, findWord } from './vocab.js';
 import { HL_COLORS, newHighlight, removeHighlight } from './highlights.js';
 import { openFinished } from './finished.js';
@@ -905,6 +905,53 @@ async function openEpub(stage, blob, book, { onLocation, onTap, start, onStuck }
 // =====================================================================
 // PDF
 // =====================================================================
+// PDF'te sözlük: kelimenin üstüne basılı tut (fareyle çift tık) → altındaki kelime çevrilir.
+// PDF'in metin katmanından kelime bulunur; taranmış (yalnız resim) sayfalarda metin olmadığından çalışmaz.
+function pdfWordLookup(stage, doc, pdfjs, lang) {
+  const tcCache = new Map();
+  const WORDC = /[\p{L}\p{N}'’\-]/u;
+  async function wordAt(x, y) {
+    const cv = document.elementsFromPoint(x, y).find(e => e.tagName === 'CANVAS' && e.dataset.n && stage.contains(e));
+    if (!cv) return null;
+    const n = Number(cv.dataset.n), page = await doc.getPage(n), vp = page.getViewport({ scale: 1 }), r = cv.getBoundingClientRect();
+    const px = (x - r.left) / r.width * vp.width, py = (y - r.top) / r.height * vp.height;
+    if (!tcCache.has(n)) tcCache.set(n, page.getTextContent());
+    const tc = await tcCache.get(n);
+    if (!tc.items.some(it => (it.str || '').trim())) return { none: true };
+    let best = null, bd = 1e9;
+    for (const it of tc.items) {
+      const str = it.str || ''; if (!str.trim()) continue;
+      const t = pdfjs.Util.transform(vp.transform, it.transform), h = Math.hypot(t[2], t[3]) || 10, w = (it.width || 0) * vp.scale;
+      const x0 = t[4], yb = t[5], inY = py >= yb - h * 1.05 && py <= yb + h * 0.3;
+      if (!inY) continue;
+      const dx = px < x0 ? x0 - px : px > x0 + w ? px - x0 - w : 0;
+      if (dx < bd) { bd = dx; best = { str, x0, w }; }
+    }
+    if (!best || bd > 12) return null;
+    let i = Math.max(0, Math.min(best.str.length - 1, Math.floor((px - best.x0) / Math.max(1, best.w) * best.str.length)));
+    if (!WORDC.test(best.str[i])) { const k = [1, -1, 2, -2].find(d => WORDC.test(best.str[i + d] || '')); if (k == null) return null; i += k; }
+    let s0 = i, e0 = i; while (s0 > 0 && WORDC.test(best.str[s0 - 1])) s0--; while (e0 < best.str.length && WORDC.test(best.str[e0])) e0++;
+    return { word: best.str.slice(s0, e0) };
+  }
+  let timer = null, start = null, fired = false;
+  const go = async (x, y) => {
+    fired = true; navigator.vibrate?.(10);
+    const res = await wordAt(x, y).catch(() => null);
+    if (res?.none) toast('Bu sayfada metin yok (taranmış PDF); sözlük kullanılamıyor.');
+    else if (res?.word) openTranslate(res.word, { lang: lang() });
+  };
+  stage.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1) { clearTimeout(timer); return; }
+    const t = e.touches[0]; start = { x: t.clientX, y: t.clientY }; fired = false;
+    clearTimeout(timer); timer = setTimeout(() => go(start.x, start.y), 550);
+  }, { passive: true, capture: true });
+  stage.addEventListener('touchmove', e => { const t = e.touches[0]; if (start && Math.hypot(t.clientX - start.x, t.clientY - start.y) > 10) clearTimeout(timer); }, { passive: true, capture: true });
+  stage.addEventListener('touchend', e => { clearTimeout(timer); if (fired) { e.preventDefault(); e.stopPropagation(); } }, { capture: true });
+  stage.addEventListener('click', e => { if (fired) { fired = false; e.stopPropagation(); e.preventDefault(); } }, true);
+  stage.addEventListener('dblclick', e => { e.preventDefault(); go(e.clientX, e.clientY); });
+  stage.addEventListener('contextmenu', e => { if (e.target.tagName === 'CANVAS') e.preventDefault(); });
+}
+
 async function openPdf(stage, blob, book, { onLocation, onTap, start, onActivity }) {
   const base = new URL('../../vendor/pdfjs/', import.meta.url).href;
   const pdfjs = await import('../../vendor/pdfjs/pdf.min.mjs');
@@ -919,6 +966,7 @@ async function openPdf(stage, blob, book, { onLocation, onTap, start, onActivity
   docP.then(() => { T.doc = performance.now() - t1; }).catch(() => {});
   const [doc, fastDoc] = await Promise.all([docP, fastP]);
   const pages = doc.numPages;
+  pdfWordLookup(stage, doc, pdfjs, () => book.file?.lang);
   // Taranmış sayfalar: JPEG doğrudan tarayıcının çözücüsüyle (pdf.js Safari'de JPEG'i çok yavaş çözer)
   const fast = fastDoc && fastDoc.pages.length === pages ? fastDoc : null;
   const { drawFast } = fast ? await import('../pdffast.js') : {};
@@ -980,7 +1028,7 @@ async function openPdf(stage, blob, book, { onLocation, onTap, start, onActivity
     const maxPixels = 4.5e6; // iPhone'da bellek sınırı
     if (vp1.width * vp1.height * scale * scale > maxPixels) scale = Math.sqrt(maxPixels / (vp1.width * vp1.height));
     const vp = page.getViewport({ scale });
-    const canvas = document.createElement('canvas');
+    const canvas = document.createElement('canvas'); canvas.dataset.n = n;
     canvas.width = Math.floor(vp.width); canvas.height = Math.floor(vp.height);
     entry.canvas = canvas;
     try {
@@ -1387,7 +1435,7 @@ async function openPdfPaged(stage, doc, pages, { onLocation, onTap, start, onAct
         const maxPixels = 4.5e6;
         if (vp1.width * vp1.height * scale * scale > maxPixels) scale = Math.sqrt(maxPixels / (vp1.width * vp1.height));
         const vp = page.getViewport({ scale });
-        const c = document.createElement('canvas');
+        const c = document.createElement('canvas'); c.dataset.n = n;
         c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
         c.style.width = `${Math.floor(vp1.width * fit)}px`; c.style.height = `${Math.floor(vp1.height * fit)}px`;
         const task = await paint(page, c, vp);
