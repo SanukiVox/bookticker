@@ -14,17 +14,19 @@ const promptFor = (book, label, partial) => [
 ].join('\n');
 
 // Okuyucudaki 🤖 düğmesi: EPUB'da seçenekler
-export function openAiMenu(book, { onSendBook }) {
+export function openAiMenu(book, { onSendBook, onTranslate }) {
   sheet({
     title: '🤖 Yapay zekâ',
     body: `<div class="list">
-      <button class="row" data-a="current" style="width:100%;border:0;background:none;text-align:left"><span style="font-size:22px">📄</span><div class="body"><div class="t">Bu bölümü özetle</div><div class="s">Okuduğun yere kadar · spoiler yok</div></div></button>
-      <button class="row" data-a="prev" style="width:100%;border:0;background:none;text-align:left"><span style="font-size:22px">⏮</span><div class="body"><div class="t">Önceki bölümü özetle</div><div class="s">Bölüm bitince hatırlamak için</div></div></button>
+      ${onTranslate ? `<button class="row" data-a="tr" style="width:100%;border:0;background:none;text-align:left"><span style="font-size:22px">🌐</span><div class="body"><div class="t">Bu bölümü çevir</div><div class="s">${book.file?.type === 'pdf' ? 'Açık sayfayı' : 'Bölümün tamamını'} · ücretsiz makine çevirisi · orijinal + çeviri yan yana</div></div></button>` : ''}
+      ${book.file?.type === 'pdf' ? '' : `<button class="row" data-a="current" style="width:100%;border:0;background:none;text-align:left"><span style="font-size:22px">📄</span><div class="body"><div class="t">Bu bölümü özetle</div><div class="s">Okuduğun yere kadar · spoiler yok</div></div></button>
+      <button class="row" data-a="prev" style="width:100%;border:0;background:none;text-align:left"><span style="font-size:22px">⏮</span><div class="body"><div class="t">Önceki bölümü özetle</div><div class="s">Bölüm bitince hatırlamak için</div></div></button>`}
       <button class="row" data-a="send" style="width:100%;border:0;background:none;text-align:left"><span style="font-size:22px">📤</span><div class="body"><div class="t">Kitabı yapay zekâya gönder</div><div class="s">Okuduğun yere kadar ya da tamamı, soru sormak için</div></div></button>
     </div>`,
     onMount: (el, close) => $$('[data-a]', el).forEach(b => b.addEventListener('click', () => {
       close();
       if (b.dataset.a === 'send') onSendBook();
+      else if (b.dataset.a === 'tr') setTimeout(onTranslate, 250);
       else setTimeout(() => openChapterSummary(book, b.dataset.a), 250);
     })),
   });

@@ -933,3 +933,16 @@ body:has(.sheet-backdrop) .amb-pill { display: none !important; }
 .row .cover .sbadge small { font-size: 7.5px; }
 .hero .cover .sbadge { font-size: 12px; height: 22px; }
 .cover { position: relative; }
+
+/* 🌐 Bölüm çevirisi */
+.sheet.tall { max-height: 92vh; height: 92vh; }
+.ct-head { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; }
+.ct-prog .bar { height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; margin: 14px 0 6px; }
+.ct-prog .bar span { display: block; height: 100%; background: var(--accent); transition: width .3s; }
+.ct-seg { margin-bottom: 12px; }
+.ct-text { font-family: var(--serif, Georgia, serif); font-size: 16px; line-height: 1.6; }
+.ct-pair { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.ct-pair p { margin: 0; }
+.ct-src { color: var(--text-3, #888); font-size: 14px; margin-bottom: 6px !important; }
+.ct-tr { color: var(--text); }
+.ct-only { margin: 0 0 12px; text-indent: 1.2em; }

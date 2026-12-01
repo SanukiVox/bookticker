@@ -157,7 +157,7 @@ async function fetchTranslation(text, to) {
 
 const POS = { noun: 'isim', verb: 'fiil', adjective: 'sıfat', adverb: 'zarf', preposition: 'edat', pronoun: 'zamir', conjunction: 'bağlaç', interjection: 'ünlem', isim: 'isim', fiil: 'fiil', sıfat: 'sıfat', zarf: 'zarf' };
 
-export function openTranslate(text, { lang = 'orig', onClose } = {}) {
+export function openTranslate(text, { lang = 'orig', onClose, onSave, isSaved } = {}) {
   text = clean(text);
   if (!text) return;
   // Orijinali okurken Türkçeye, çeviriyi okurken İngilizceye
@@ -174,13 +174,20 @@ export function openTranslate(text, { lang = 'orig', onClose } = {}) {
     title: to === 'tr' ? '🔤 Türkçesi' : '🔤 İngilizcesi',
     body: `<div class="wp-src">${esc(text)}</div>
       <div class="wp-out" id="wp-out"><span class="muted">Çevriliyor…</span></div>
-      <div class="chip-wrap" style="margin-top:12px">${links.map(([l, u]) => `<a class="chip" href="${esc(u)}" target="_blank" rel="noopener">${l} ↗</a>`).join('')}<button class="chip" id="wp-copy">📋 Kopyala</button></div>`,
+      <div class="chip-wrap" style="margin-top:12px">${links.map(([l, u]) => `<a class="chip" href="${esc(u)}" target="_blank" rel="noopener">${l} ↗</a>`).join('')}<button class="chip" id="wp-copy">📋 Kopyala</button>${onSave && text.length <= 80 ? `<button class="chip" id="wp-save">${isSaved?.(text) ? '✓ Defterde' : '📒 Deftere ekle'}</button>` : ''}</div>`,
     onClose,
     onMount: async el => {
       $('#wp-copy', el).addEventListener('click', async () => {
         try { await navigator.clipboard.writeText(text); toast('Kopyalandı'); } catch { toast('Kopyalanamadı'); }
       });
+      let trMain = '';
+      $('#wp-save', el)?.addEventListener('click', async e => {
+        const btn = e.currentTarget; if (isSaved?.(text)) return;
+        await onSave({ w: text, t: trMain, lang: to === 'en' ? 'tr' : lang });
+        btn.textContent = '✓ Defterde'; toast('📒 Deftere eklendi');
+      });
       const res = await fetchTranslation(text, to);
+      trMain = res?.main || '';
       const out = $('#wp-out', el);
       if (!out) return;
       if (!res) { out.innerHTML = '<span class="muted">Çeviri alınamadı (internet yok mu?). Yukarıdaki düğmelerle DeepL ya da Google Çeviri\'de açabilirsin.</span>'; return; }

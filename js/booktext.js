@@ -120,7 +120,7 @@ export function bookTextFile(book, { text, partial, pages, total }) {
 
 // Tek bölümün metni (bölüm özeti için). which: 'current' = içinde bulunulan bölüm, kalınan yere kadar;
 // 'prev' = bir önceki bölümün tamamı (çok kısa ara sayfalar atlanır).
-export async function chapterText(book, { which = 'current' } = {}) {
+export async function chapterText(book, { which = 'current', full = false } = {}) {
   const blob = await getFileBlob(book);
   if (!blob) throw new Error('Kitap dosyası bu cihazda yok');
   if (book.file.type !== 'epub') throw new Error('Bölüm özeti şimdilik EPUB kitaplarda çalışıyor');
@@ -158,6 +158,7 @@ export async function chapterText(book, { which = 'current' } = {}) {
       sec.unload?.();
       return { text: tidy(text), label: labelOf(sec) };
     };
+    if (which === 'current' && full) return { ...(await load(parsed.spinePos, false)), partial: false };
     if (which === 'current') {
       const r = await load(parsed.spinePos, true);
       // Konum sayfanın başındaysa kalınan yere kadar az metin olur: o zaman sayfanın sonuna kadar ver

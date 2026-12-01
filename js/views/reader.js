@@ -456,8 +456,12 @@ export async function renderReader(view, [id], query) {
   $('#r-ai', root).addEventListener('click', async () => {
     await persist();
     const send = async () => (await import('./sendbook.js')).openSendBook(book);
-    if (book.file.type === 'epub') (await import('./chapsum.js')).openAiMenu(book, { onSendBook: send });
-    else send();
+    const onTranslate = async () => {
+      const { openChapterTranslate } = await import('./chaptr.js');
+      if (book.file.type === 'epub') openChapterTranslate(book, { lang: book.file.lang, getText: async () => (await import('../booktext.js')).chapterText(book, { which: 'current', full: true }) });
+      else openChapterTranslate(book, { lang: book.file.lang, title: 'Bu sayfa', getText: () => pdfPageText(stage) });
+    };
+    (await import('./chapsum.js')).openAiMenu(book, { onSendBook: send, onTranslate });
   });
 
   // ---------- Bitirme ----------
@@ -907,7 +911,36 @@ async function openEpub(stage, blob, book, { onLocation, onTap, start, onStuck }
 // =====================================================================
 // PDF'te sözlük: kelimenin üstüne basılı tut (fareyle çift tık) → altındaki kelime çevrilir.
 // PDF'in metin katmanından kelime bulunur; taranmış (yalnız resim) sayfalarda metin olmadığından çalışmaz.
-function pdfWordLookup(stage, doc, pdfjs, lang) {
+// PDF: ekranda en çok görünen sayfanın (iki sayfa açıksa ikisinin) metni
+async function pdfPageText(stage) {
+  const P = stage.__pdf; if (!P) throw new Error('PDF hazır değil');
+  const sr = stage.getBoundingClientRect();
+  const vis = [...stage.querySelectorAll('canvas[data-n]')].map(c => { const r = c.getBoundingClientRect(); return { n: Number(c.dataset.n), a: Math.max(0, Math.min(r.bottom, sr.bottom) - Math.max(r.top, sr.top)) * Math.max(0, Math.min(r.right, sr.right) - Math.max(r.left, sr.left)) }; })
+    .filter(x => x.a > 0).sort((a, b) => b.a - a.a);
+  const ns = [...new Set(vis.slice(0, 2).map(x => x.n))].sort((a, b) => a - b);
+  if (!ns.length) throw new Error('Sayfa bulunamadı');
+  const parts = [];
+  for (const n of ns) {
+    const tc = await (await P.doc.getPage(n)).getTextContent();
+    let line = '', lastY = null, txt = '';
+    for (const it of tc.items) {
+      const y = it.transform?.[5];
+      if (lastY != null && Math.abs(y - lastY) > 1) { txt += line.trim() + '\n'; line = ''; }
+      line += it.str; lastY = y;
+      if (it.hasEOL) { txt += line.trim() + '\n'; line = ''; lastY = null; }
+    }
+    txt += line.trim();
+    // satır sonlarını birleştir; boş satır / kısa satır sonu paragraf sayılır
+    const lines = txt.split('\n').map(s => s.trim()).filter(Boolean);
+    let para = '', out = [];
+    lines.forEach((l, i) => { para = /\p{L}-$/u.test(para) ? para.slice(0, -1) + l : (para ? para + ' ' : '') + l; if (/[.!?…"”]$/.test(l) && (i === lines.length - 1 || l.length < (lines[i - 1]?.length || 0) * 0.8)) { out.push(para); para = ''; } });
+    if (para) out.push(para);
+    parts.push(out.join('\n'));
+  }
+  return { text: parts.join('\n'), label: ns.length > 1 ? `Sayfa ${ns[0]}–${ns[1]}` : `Sayfa ${ns[0]}` };
+}
+
+function pdfWordLookup(stage, doc, pdfjs, lang, book) {
   const tcCache = new Map();
   const WORDC = /[\p{L}\p{N}'’\-]/u;
   async function wordAt(x, y) {
@@ -931,14 +964,14 @@ function pdfWordLookup(stage, doc, pdfjs, lang) {
     let i = Math.max(0, Math.min(best.str.length - 1, Math.floor((px - best.x0) / Math.max(1, best.w) * best.str.length)));
     if (!WORDC.test(best.str[i])) { const k = [1, -1, 2, -2].find(d => WORDC.test(best.str[i + d] || '')); if (k == null) return null; i += k; }
     let s0 = i, e0 = i; while (s0 > 0 && WORDC.test(best.str[s0 - 1])) s0--; while (e0 < best.str.length && WORDC.test(best.str[e0])) e0++;
-    return { word: best.str.slice(s0, e0) };
+    return { word: best.str.slice(s0, e0), ctx: best.str.trim() };
   }
   let timer = null, start = null, fired = false;
   const go = async (x, y) => {
     fired = true; navigator.vibrate?.(10);
     const res = await wordAt(x, y).catch(() => null);
     if (res?.none) toast('Bu sayfada metin yok (taranmış PDF); sözlük kullanılamıyor.');
-    else if (res?.word) openTranslate(res.word, { lang: lang() });
+    else if (res?.word) openTranslate(res.word, { lang: lang(), onSave: e => addWord(book, { ...e, ctx: res.ctx }), isSaved: w => !!findWord(book, w) });
   };
   stage.addEventListener('touchstart', e => {
     if (e.touches.length !== 1) { clearTimeout(timer); return; }
@@ -966,7 +999,8 @@ async function openPdf(stage, blob, book, { onLocation, onTap, start, onActivity
   docP.then(() => { T.doc = performance.now() - t1; }).catch(() => {});
   const [doc, fastDoc] = await Promise.all([docP, fastP]);
   const pages = doc.numPages;
-  pdfWordLookup(stage, doc, pdfjs, () => book.file?.lang);
+  stage.__pdf = { doc, pdfjs };
+  pdfWordLookup(stage, doc, pdfjs, () => book.file?.lang, book);
   // Taranmış sayfalar: JPEG doğrudan tarayıcının çözücüsüyle (pdf.js Safari'de JPEG'i çok yavaş çözer)
   const fast = fastDoc && fastDoc.pages.length === pages ? fastDoc : null;
   const { drawFast } = fast ? await import('../pdffast.js') : {};
