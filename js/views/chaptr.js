@@ -8,8 +8,8 @@ const TR_CH = /[ğışİĞŞ]/g;
 const hashStr = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-// Paragrafları ~4000 karakterlik parçalara topla (çok uzun paragraf cümlelerden bölünür)
-function chunks(paras, max = 4000) {
+// Paragrafları ~1400 karakterlik parçalara topla (çok uzun paragraf cümlelerden bölünür)
+function chunks(paras, max = 1400) {
   const out = []; let cur = [];
   let len = 0;
   const push = () => { if (cur.length) out.push(cur); cur = []; len = 0; };
@@ -30,12 +30,25 @@ function chunks(paras, max = 4000) {
   return out;
 }
 
+async function myMemory(text, to) {
+  const from = to === 'tr' ? 'en' : 'tr', parts = text.match(/[\s\S]{1,450}(?=\s|$)/g) || [text];
+  const out = [];
+  for (const p of parts) { const r = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(p)}&langpair=${from}|${to}`); const j = await r.json(); out.push(j?.responseData?.translatedText || ''); }
+  return out.join(' ');
+}
 async function translateChunk(text, to) {
+  try { return await googleChunk(text, to); } catch (e) {
+    if (text.length > 2000) throw e;
+    const paras = text.split(/\n\s*\n/), res = [];
+    for (const p of paras) res.push(await myMemory(p, to));
+    return res.join('\n\n');
+  }
+}
+async function googleChunk(text, to) {
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      const r = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${to}&dt=t`, {
-        method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' }, body: 'q=' + encodeURIComponent(text),
-      });
+      // GET (Safari POST'u bu uç noktada CORS yüzünden engelliyor); parça boyu adres uzunluğuna göre sınırlı
+      const r = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${to}&dt=t&q=${encodeURIComponent(text)}`);
       if (r.status === 429) { await sleep(2500 * (attempt + 1)); continue; }
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const j = await r.json();
@@ -93,7 +106,8 @@ export function openChapterTranslate(book, { getText, lang, title = 'Bu bölüm'
           out = await translateParas(paras, to, p => { const b = $('#ct-bar', el), t = $('#ct-pct', el); if (b) b.style.width = `${Math.max(2, p * 100)}%`; if (t) t.textContent = `Çevriliyor… %${Math.round(p * 100)}`; }, () => alive);
         } catch (e) {
           if (!alive) return;
-          body.innerHTML = `${head}<div class="empty">Çeviri yapılamadı: ${esc(e.message || '')}<br><span class="small">İnternet bağlantısını kontrol et ya da biraz sonra tekrar dene.</span></div>`;
+          body.innerHTML = `${head}<div class="empty">Çeviri yapılamadı: ${esc(e.message || '')}<br><span class="small">İnternet bağlantısını kontrol et ya da biraz sonra tekrar dene.</span><br><button class="btn primary" id="ct-retry" style="margin-top:12px">↻ Tekrar dene</button></div>`;
+          $('#ct-retry', body)?.addEventListener('click', () => { el.querySelector('[data-close]')?.click(); setTimeout(() => openChapterTranslate(book, { getText, lang, title }), 250); });
           return;
         }
         db.putMeta(key, { out, at: Date.now() }).catch(() => {});
