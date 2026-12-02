@@ -121,6 +121,7 @@ export async function renderDetail(view, [id]) {
       <div class="strip">${seriesBooks.map(x => bookCard(x, x.id === b.id ? 'current' : '')).join('')}</div></div>` : ''}
     ${authorBooks.length ? `<div class="section"><h3>Yazarın diğer kitapları</h3><div class="strip">${authorBooks.map(x => bookCard(x)).join('')}</div></div>` : ''}
     ${state.guest || b.shared ? '<div class="section" id="comments-sec"></div>' : ''}
+    <button class="section" id="tg-search" style="display:flex;align-items:center;gap:10px;width:100%;border:0;text-align:left;color:inherit"><span style="font-size:22px">✈️</span><span style="flex:1"><b>Telegram'da ara</b><br><span class="muted small">Telegram açılır, kitabın adı arama kutusuna yazılır</span></span></button>
     <button class="section" id="ask-book" style="display:flex;align-items:center;gap:10px;width:100%;border:0;text-align:left;color:inherit"><span style="font-size:22px">🤖</span><span style="flex:1"><b>Bu kitap hakkında asistana sor</b><br><span class="muted small">Benzer kitaplar, bana uygun mu, notlarımın özeti…</span></span></button>
     ${similar.length ? `<div class="section"><h3>Buna benzer kitaplar</h3><div class="strip">${similar.map(r => bookCard(r.b, '', r.why.slice(0, 2).join(' · '))).join('')}</div></div>` : ''}
   `;
@@ -156,6 +157,13 @@ export async function renderDetail(view, [id]) {
   }));
   $('#share-tg', view)?.addEventListener('click', () => openShareTo(b, view));
   if ($('#comments-sec', view)) (await import('./sharing.js')).fillComments($('#comments-sec', view), b, { guestMode: !!state.guest });
+  // Telegram'da ara: adı panoya kopyala (yedek), sonra Telegram'ı arama sorgusuyla aç
+  $('#tg-search', view).addEventListener('click', () => {
+    const q = b.title || b.originalTitle || '';
+    try { navigator.clipboard?.writeText(q); } catch { /* yok */ }
+    location.href = `tg://search?query=${encodeURIComponent(q)}`;
+    setTimeout(() => { if (!document.hidden) toast("Telegram açılmadıysa yüklü mü bak · ad panoya kopyalandı"); else toast('📋 Kitap adı panoya da kopyalandı'); }, 1500);
+  });
   $('#ask-book', view).addEventListener('click', async () => { if (await (await import('../ai.js')).hasKey()) location.hash = `#/chat?book=${enc(b.id)}`; else (await import('./ask.js')).openAsk({ book: b }); });
   $('#gr-edit', view).addEventListener('click', () => sheet({
     title: 'Goodreads puanı',
