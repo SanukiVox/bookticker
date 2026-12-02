@@ -264,7 +264,7 @@ const ROOMW = 2 * CD + NS * BAYW, HALF = 5.0, CEIL = 3.5;
 const DOOR = { z: 0.66, w: 0.96, h: 2.2 };
 const V = { garden: { p: [-3.3, 1.6, 2.5], yaw: -0.78, pitch: -0.14 }, lib: { p: [0, 1.6, 1.5], yaw: 0, pitch: 0.12 }, desk: { p: [0, 1.18, -3.2], yaw: Math.PI, pitch: -0.08 }, sofa: { p: [-1.9, 1.12, 3.0], yaw: 1.38, pitch: 0.02 }, window: { p: [0.2, 1.6, 2.2], yaw: Math.PI, pitch: 0.04 }, hall: { p: [3.75, 1.6, 1.55], yaw: 0.18, pitch: 0.24 }, bath: { p: [3.35, 1.6, 2.3], yaw: 2.35, pitch: -0.08 }, lift: { p: [4.85, 1.62, 1.35], yaw: -0.96, pitch: 0 },
   // 1. kat (zemin + 3,8 m)
-  f1entry: { p: [4.0, 5.4, 0.1], yaw: -Math.PI / 2, pitch: 0 }, living: { p: [1.91, 5.4, -1.2], yaw: -1.03, pitch: -0.1 }, dining: { p: [2.0, 5.4, 1.4], yaw: -1.25, pitch: -0.1 },
+  f1entry: { p: [4.0, 5.4, 0.1], yaw: -Math.PI / 2, pitch: 0 }, living: { p: [2.05, 5.4, -0.7], yaw: -1.1, pitch: -0.14 }, dining: { p: [2.0, 5.4, 1.4], yaw: -1.25, pitch: -0.1 },
   kitchen: { p: [0.4, 5.4, 0.9], yaw: Math.PI - 0.2, pitch: -0.12 }, terrace: { p: [2.2, 5.4, 5.9], yaw: -2.36, pitch: -0.05 }, wc1: { p: [3.15, 5.4, 2.2], yaw: 2.5, pitch: -0.1 },
   // 2. kat (zemin + 7,6 m)
   f2hall: { p: [4.15, 9.2, 1.0], yaw: -1.13, pitch: -0.02 }, master: { p: [1.5, 9.2, -1.4], yaw: -1.25, pitch: -0.12 }, dressing: { p: [-0.35, 9.2, -0.2], yaw: -2.3, pitch: -0.1 },
