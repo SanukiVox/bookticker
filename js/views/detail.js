@@ -79,7 +79,7 @@ export async function renderDetail(view, [id]) {
       ${b.author ? `<a class="by" href="#/author/${enc(b.author)}" style="display:inline-block">${esc(b.author)}</a>` : ''}
       ${b.series ? `<div class="ser">${esc(b.series)}${b.seriesOrder ? ` · ${b.seriesOrder}. kitap` : ''}</div>` : ''}
       ${b.owned ? '<div class="owned-tag">📚 Kütüphanemde</div>' : ''}
-      <div class="admin-only" style="margin-top:8px"><button class="chip ${b.shared ? 'on' : ''}" id="share-tg">👥 ${b.shared ? (b.sharedWith?.length ? esc(b.sharedWith.join(', ')) : 'Herkesle paylaşıldı') : 'Paylaş'}</button>${b.shared && (b.file || b.file2) ? ` <button class="chip ${b.shareFile ? 'on' : ''}" id="sharefile-tg">📄 ${b.shareFile ? 'Dosyası paylaşıldı' : 'Dosyasını da paylaş'}</button>` : ''}</div></div>
+      <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px"><button class="chip" id="tg-search">✈️ Telegram'da ara</button><span class="admin-only" style="display:contents"><button class="chip ${b.shared ? 'on' : ''}" id="share-tg">👥 ${b.shared ? (b.sharedWith?.length ? esc(b.sharedWith.join(', ')) : 'Herkesle paylaşıldı') : 'Paylaş'}</button>${b.shared && (b.file || b.file2) ? ` <button class="chip ${b.shareFile ? 'on' : ''}" id="sharefile-tg">📄 ${b.shareFile ? 'Dosyası paylaşıldı' : 'Dosyasını da paylaş'}</button>` : ''}</span></div></div>
     <div class="status-pick">${state.options.statuses.map(s => `<button class="chip ${b.status === s.name ? 'on' : ''}" data-st="${esc(s.name)}">${s.emoji} ${esc(s.name)}</button>`).join('')}</div>
     ${seriesWarn}
     ${state.guest && (b.file || b.file2) ? guestReadHTML(b) : ''}
@@ -121,7 +121,6 @@ export async function renderDetail(view, [id]) {
       <div class="strip">${seriesBooks.map(x => bookCard(x, x.id === b.id ? 'current' : '')).join('')}</div></div>` : ''}
     ${authorBooks.length ? `<div class="section"><h3>Yazarın diğer kitapları</h3><div class="strip">${authorBooks.map(x => bookCard(x)).join('')}</div></div>` : ''}
     ${state.guest || b.shared ? '<div class="section" id="comments-sec"></div>' : ''}
-    <button class="section" id="tg-search" style="display:flex;align-items:center;gap:10px;width:100%;border:0;text-align:left;color:inherit"><span style="font-size:22px">✈️</span><span style="flex:1"><b>Telegram'da ara</b><br><span class="muted small">Kitabın adı kopyalanır, Telegram açılır; arama kutusuna yapıştır</span></span></button>
     <button class="section" id="ask-book" style="display:flex;align-items:center;gap:10px;width:100%;border:0;text-align:left;color:inherit"><span style="font-size:22px">🤖</span><span style="flex:1"><b>Bu kitap hakkında asistana sor</b><br><span class="muted small">Benzer kitaplar, bana uygun mu, notlarımın özeti…</span></span></button>
     ${similar.length ? `<div class="section"><h3>Buna benzer kitaplar</h3><div class="strip">${similar.map(r => bookCard(r.b, '', r.why.slice(0, 2).join(' · '))).join('')}</div></div>` : ''}
   `;
