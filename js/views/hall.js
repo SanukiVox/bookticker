@@ -198,19 +198,19 @@ function pagesCanvas() {
 }
 // Dolap arka paneli: her rafın altında gölge, raf üstünde karanlık köşe
 function backPanelCanvas() {
-  const H = 1024, c = woodCanvas('#c3a27a', 256, H, true, 21);
-  const x = c.getContext('2d');
+  const H = 1024, c = document.createElement('canvas'); c.width = 256; c.height = H;
+  const x = c.getContext('2d'); x.fillStyle = '#efeeea'; x.fillRect(0, 0, 256, H);
   const yOf = m => (1 - m / CH) * H;
   for (let r = 0; r < ROWS; r++) {
     const top = BASE + (r + 1) * ROWH, bot = BASE + r * ROWH;
     const g = x.createLinearGradient(0, yOf(top), 0, yOf(top - 0.16));
-    g.addColorStop(0, 'rgba(60,35,15,.38)'); g.addColorStop(1, 'rgba(60,35,15,0)');
+    g.addColorStop(0, 'rgba(20,20,24,.34)'); g.addColorStop(1, 'rgba(20,20,24,0)');
     x.fillStyle = g; x.fillRect(0, yOf(top), 256, yOf(top - 0.16) - yOf(top));
     const g2 = x.createLinearGradient(0, yOf(bot + 0.05), 0, yOf(bot));
-    g2.addColorStop(0, 'rgba(60,35,15,0)'); g2.addColorStop(1, 'rgba(60,35,15,.22)');
+    g2.addColorStop(0, 'rgba(20,20,24,0)'); g2.addColorStop(1, 'rgba(20,20,24,.2)');
     x.fillStyle = g2; x.fillRect(0, yOf(bot + 0.05), 256, yOf(bot) - yOf(bot + 0.05));
   }
-  const gs = x.createLinearGradient(0, 0, 256, 0); gs.addColorStop(0, 'rgba(60,35,15,.22)'); gs.addColorStop(0.12, 'rgba(0,0,0,0)'); gs.addColorStop(0.88, 'rgba(0,0,0,0)'); gs.addColorStop(1, 'rgba(60,35,15,.22)');
+  const gs = x.createLinearGradient(0, 0, 256, 0); gs.addColorStop(0, 'rgba(20,20,24,.2)'); gs.addColorStop(0.12, 'rgba(0,0,0,0)'); gs.addColorStop(0.88, 'rgba(0,0,0,0)'); gs.addColorStop(1, 'rgba(20,20,24,.2)');
   x.fillStyle = gs; x.fillRect(0, 0, 256, H);
   return c;
 }
@@ -393,6 +393,9 @@ export async function renderHall(view) {
     green: keep(new T.MeshStandardMaterial({ color: '#4d7a45', roughness: 0.7 })),
     pot: keep(new T.MeshStandardMaterial({ color: '#d08f6a', roughness: 0.75 })),
     black: keep(new T.MeshPhongMaterial({ color: '#0c0e12', shininess: 90, specular: '#444' })),
+    caseB: keep(new T.MeshStandardMaterial({ color: '#17181b', roughness: 0.42, metalness: 0.35 })),
+    caseW: keep(new T.MeshStandardMaterial({ color: '#f4f3ef', roughness: 0.28 })),
+    led: keep(new T.MeshBasicMaterial({ color: '#fff1d6' })),
   };
   M.pages.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', ''); };
   M.pages.customProgramCacheKey = () => 'pages-nocolor';
@@ -421,29 +424,27 @@ export async function renderHall(view) {
   let HS = null, world = null, bays = [], pick = [], frontMeshes = [], bodyMesh = null, bookIndex = [], ladder = null;
 
   const CAB = 2; // alttaki iki raf yüksekliği kapaklı dolap
-  const KNOB = keep(new T.SphereGeometry(0.016, 12, 8));
   function buildBay(f, i) {
     const g = new T.Group();
     g.position.set(f.x, f.y || 0, f.z); g.rotation.y = f.rotY;
     const CHH = BASE + ROWS * ROWH + 0.03;
     box(BAYW - 0.02, CHH, 0.02, M.back, 0, CHH / 2, -CD / 2 + 0.012, g);
-    for (const sx of [-1, 1]) box(0.03, CHH, CD, M.wood, sx * (BAYW / 2 - 0.015), CHH / 2, 0, g);
-    for (let r = CAB; r <= ROWS; r++) box(BAYW - 0.06, 0.025, CD, M.shelf, 0, BASE + r * ROWH, 0, g);
-    box(BAYW, BASE, CD + 0.02, M.dark, 0, BASE / 2, 0.01, g);
+    for (const sx of [-1, 1]) box(0.03, CHH, CD, M.caseB, sx * (BAYW / 2 - 0.015), CHH / 2, 0, g);
+    for (let r = CAB; r <= ROWS; r++) { box(BAYW - 0.06, 0.025, CD, M.caseW, 0, BASE + r * ROWH, 0, g); box(BAYW - 0.06, 0.012, 0.012, M.caseB, 0, BASE + r * ROWH, CD / 2 - 0.004, g);
+      if (r < ROWS) box(BAYW - 0.1, 0.004, 0.01, M.led, 0, BASE + (r + 1) * ROWH - 0.016, CD / 2 - 0.03, g); }
+    box(BAYW, BASE, CD + 0.02, M.caseB, 0, BASE / 2, 0.01, g);
     // alt kısım: kapaklı dolap (çerçeveli iki kapak, pirinç kulp) ve üstünde tezgâh
     {
       const ch = CAB * ROWH, cy = BASE + ch / 2, dw = (BAYW - 0.07) / 2, dh = ch - 0.03, fz = CD / 2 + 0.005;
       for (const sx of [-1, 1]) {
         const x = sx * (dw / 2 + 0.006);
-        box(dw, dh, 0.02, M.wood, x, cy, fz, g);
-        const tw = 0.045, tz = fz + 0.014;
-        for (const sy of [-1, 1]) box(dw, tw, 0.012, M.shelf, x, cy + sy * (dh / 2 - tw / 2), tz, g);
-        for (const s2 of [-1, 1]) box(tw, dh - 2 * tw, 0.012, M.shelf, x + s2 * (dw / 2 - tw / 2), cy, tz, g);
-        const kn = new T.Mesh(KNOB, M.brass); kn.position.set(-sx * 0.035, cy + 0.02, fz + 0.028); g.add(kn);
+        box(dw, dh, 0.02, M.caseW, x, cy, fz, g);
+        box(0.012, dh * 0.42, 0.016, M.caseB, -sx * (dw / 2 - 0.04) + x, cy + dh * 0.12, fz + 0.016, g); // ince siyah kulp
       }
-      box(BAYW + 0.004, 0.025, CD + 0.08, M.shelf, 0, BASE + ch, 0.03, g);
+      box(BAYW + 0.004, 0.025, CD + 0.08, M.caseB, 0, BASE + ch, 0.03, g);
     }
-    box(BAYW + 0.004, CEIL - CHH, CD + 0.04, M.wood, 0, CHH + (CEIL - CHH) / 2, 0.01, g); // tavana kadar korniş
+    box(BAYW + 0.004, CEIL - CHH, CD + 0.04, M.caseB, 0, CHH + (CEIL - CHH) / 2, 0.01, g); // tavana kadar korniş
+    box(BAYW - 0.06, 0.006, 0.02, M.led, 0, CHH + 0.004, CD / 2 - 0.02, g);
     g.updateMatrixWorld(true);
     g.traverse(o => { o.userData.bay = i; if (o.isMesh) pick.push(o); });
     return g;
@@ -710,33 +711,36 @@ export async function renderHall(view) {
       const sf = new T.Mesh(keep(new T.PlaneGeometry(W, L + DZ + 0.62)), keep(new T.MeshStandardMaterial({ map: ft, roughness: 0.4, normalMap: fn, normalScale: new T.Vector2(0.4, 0.4) })));
       sf.rotation.x = -Math.PI / 2; sf.position.set(0, 0.006, (-L + DZ + 0.62) / 2); sg.add(sf); }
     for (const sx of [-1, 1]) {
-      box(CD, UH, CD, M.wood, sx * (W / 2 - CD / 2), UH / 2, -L + CD / 2, sg);
-      box(CD + 0.02, UH, 0.06, M.wood, sx * (W / 2 - CD / 2), UH / 2, -L + UD + 0.03, sg);
-      box(CD + 0.06, 0.1, UD + 0.04, M.wood, sx * (W / 2 - CD / 2), UH - 0.05, -L + UD / 2, sg);
+      box(CD, UH, CD, M.caseB, sx * (W / 2 - CD / 2), UH / 2, -L + CD / 2, sg);
+      box(CD + 0.02, UH, 0.06, M.caseB, sx * (W / 2 - CD / 2), UH / 2, -L + UD + 0.03, sg);
+      box(CD + 0.06, 0.1, UD + 0.04, M.caseB, sx * (W / 2 - CD / 2), UH - 0.05, -L + UD / 2, sg);
     }
-    box(W, 0.1, CD + 0.06, M.wood, 0, UH - 0.05, -L + CD / 2 + 0.01, sg);
-    { const clad = woodMat('#6e4a30', 512, 512, true, 13, 0.5);
+    box(W, 0.1, CD + 0.06, M.caseB, 0, UH - 0.05, -L + CD / 2 + 0.01, sg);
+    { const clad = M.caseB;
       box(W + 0.08, UH, 0.04, clad, 0, UH / 2, -L - 0.02, sg);
       for (const sx of [-1, 1]) box(0.04, UH, UD + 0.04, clad, sx * (W / 2 + 0.02), UH / 2, -L + UD / 2, sg);
       // merdivenden çıkınca karşılayan levha ve iki aplik
       const pc2 = document.createElement('canvas'); pc2.width = 512; pc2.height = 128;
-      { const x = pc2.getContext('2d'); x.fillStyle = '#c9a25a'; x.fillRect(0, 0, 512, 128); x.fillStyle = '#2a1d12'; x.font = '600 54px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('KÜTÜPHANE', 256, 66); }
+      { const x = pc2.getContext('2d'); x.fillStyle = '#f4f3ef'; x.fillRect(0, 0, 512, 128); x.fillStyle = '#17181b'; x.font = '500 50px Helvetica, Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('KÜTÜPHANE', 256, 66); }
       const pl = new T.Mesh(keep(new T.PlaneGeometry(1.0, 0.25)), keep(new T.MeshStandardMaterial({ map: keep(canvasTex(pc2)), metalness: 0.6, roughness: 0.35 })));
       pl.position.set(0, 2.0, -L - 0.045); pl.rotation.y = Math.PI; sg.add(pl);
       for (const sx of [-1.1, 1.1]) { cyl(0.03, 0.03, 0.08, M.brass, sx, 2.0, -L - 0.08, sg, 12).rotation.x = Math.PI / 2;
         const sh = new T.Mesh(keep(new T.CylinderGeometry(0.06, 0.09, 0.16, 20, 1, true)), keep(new T.MeshStandardMaterial({ color: '#f2ead8', emissive: '#7a5a2a', emissiveIntensity: 0.9, side: T.DoubleSide }))); sh.position.set(sx, 2.12, -L - 0.15); sg.add(sh); } }
     // kayan merdiven rayı (U boyunca)
     const railY = BASE + ROWS * ROWH - 0.08, off = CD / 2 + 0.12;
-    const railL = new T.Mesh(keep(new T.CylinderGeometry(0.012, 0.012, NA * BAYW + CD, 10)), M.brass);
+    const railL = new T.Mesh(keep(new T.CylinderGeometry(0.012, 0.012, NA * BAYW + CD, 10)), M.caseB);
     for (const sx of [-1, 1]) { const r = railL.clone(); r.rotation.x = Math.PI / 2; r.position.set(sx * (W / 2 - CD / 2 - off), railY, -L + CD + (NA * BAYW) / 2); sg.add(r); }
-    const railS = new T.Mesh(keep(new T.CylinderGeometry(0.012, 0.012, W - 2 * CD, 10)), M.brass); railS.rotation.z = Math.PI / 2; railS.position.set(0, railY, -L + CD / 2 + off); sg.add(railS);
+    const railS = new T.Mesh(keep(new T.CylinderGeometry(0.012, 0.012, W - 2 * CD, 10)), M.caseB); railS.rotation.z = Math.PI / 2; railS.position.set(0, railY, -L + CD / 2 + off); sg.add(railS);
 
     // halılar
     const rugM = keep(new T.MeshStandardMaterial({ map: keep(canvasTex(rugCanvas())), transparent: true, roughness: 1, normalMap: weaveN, normalScale: new T.Vector2(0.8, 0.8) }));
-    const rug1 = new T.Mesh(keep(new T.PlaneGeometry(2.8, 2.8)), rugM); rug1.rotation.x = -Math.PI / 2; rug1.position.set(0, 0.012, -2.55); sg.add(rug1);
+    const mrc = document.createElement('canvas'); mrc.width = mrc.height = 512;
+    { const x = mrc.getContext('2d'); x.fillStyle = '#e9e7e2'; x.fillRect(0, 0, 512, 512); x.strokeStyle = '#1b1c1f'; x.lineWidth = 10; x.strokeRect(28, 28, 456, 456);
+      x.lineWidth = 3; x.strokeRect(52, 52, 408, 408); x.fillStyle = '#c9c6bf'; for (let i = 0; i < 5; i++) x.fillRect(96 + i * 68, 96, 16, 320); }
+    const rug1 = new T.Mesh(keep(new T.PlaneGeometry(2.8, 2.8)), keep(new T.MeshStandardMaterial({ map: keep(canvasTex(mrc)), roughness: 1, normalMap: weaveN, normalScale: new T.Vector2(0.8, 0.8) }))); rug1.rotation.x = -Math.PI / 2; rug1.position.set(0, 0.012, -2.55); sg.add(rug1);
     const rug3 = new T.Mesh(keep(new T.PlaneGeometry(2.6, 1.9)), rugM); rug3.rotation.x = -Math.PI / 2; rug3.position.set(0, 0.012, DZ - 0.45); sg.add(rug3);
     // U'nun ortasında yuvarlak deri puf (üstüne kitap yığını)
-    { const pf = new T.Mesh(pillowGeo(0.86, 0.4, 0.86, 0.85), keep(new T.MeshStandardMaterial({ color: '#8a5a3a', roughness: 0.55 }))); pf.position.set(0, 0.21, -2.45); sg.add(pf);
+    { const pf = new T.Mesh(pillowGeo(0.86, 0.4, 0.86, 0.85), keep(new T.MeshStandardMaterial({ color: '#1d1e21', roughness: 0.5 }))); pf.position.set(0, 0.21, -2.45); sg.add(pf);
       for (let i = 0; i < 3; i++) box(0.2 - i * 0.02, 0.035, 0.27 - i * 0.02, keep(new T.MeshStandardMaterial({ color: ['#2f4d6b', '#7a2a35', '#d9c39a'][i] })), 0.05, 0.43 + i * 0.036, -2.45, sg).rotation.y = i * 0.3; }
     const rug2 = new T.Mesh(keep(new T.PlaneGeometry(3.3, 3.3)), rugM); rug2.rotation.x = -Math.PI / 2; rug2.position.set(-0.6, 0.004, 2.7); g.add(rug2);
 
@@ -1196,9 +1200,9 @@ export async function renderHall(view) {
     const H = BASE + ROWS * ROWH - 0.08, lean = 0.62;
     const ang = Math.atan2(lean, H), len = Math.hypot(lean, H);
     const inner = new T.Group(); inner.rotation.x = -ang; g.add(inner);
-    for (const s of [-1, 1]) box(0.035, len, 0.05, M.wood, s * 0.22, len / 2, 0, inner);
-    for (let y = 0.3; y < len - 0.1; y += 0.3) cyl(0.014, 0.014, 0.44, M.dark, 0, y, 0, inner, 8).rotation.z = Math.PI / 2;
-    for (const s of [-1, 1]) { const hk = new T.Mesh(keep(new T.TorusGeometry(0.03, 0.008, 6, 12, Math.PI)), M.brass); hk.position.set(s * 0.22, len, 0.02); inner.add(hk); }
+    for (const s of [-1, 1]) box(0.035, len, 0.05, M.caseB, s * 0.22, len / 2, 0, inner);
+    for (let y = 0.3; y < len - 0.1; y += 0.3) cyl(0.014, 0.014, 0.44, M.caseB, 0, y, 0, inner, 8).rotation.z = Math.PI / 2;
+    for (const s of [-1, 1]) { const hk = new T.Mesh(keep(new T.TorusGeometry(0.03, 0.008, 6, 12, Math.PI)), M.caseB); hk.position.set(s * 0.22, len, 0.02); inner.add(hk); }
     // tekerlekler
     for (const s of [-1, 1]) cyl(0.03, 0.03, 0.02, M.metal, s * 0.22, 0.03, 0, g, 12).rotation.z = Math.PI / 2;
     g.userData.local = new T.Vector3(BAYW / 2, 0, CD / 2 + 0.12 + lean);
