@@ -28,7 +28,7 @@ Kullanıcının kişisel kitap takip uygulaması. Bu dosyayı her yeni sohbet ot
 - `js/store.js` — veri modeli, `CRITERIA`, `SPICY_LABELS`. Puanlama tanımları: `DEGERLENDIRME_SISTEMI.md`.
 - `js/sync.js` — GitHub eşitleme; alan alan birleştirir, `fieldAt` zaman damgalarına bakar.
 - `js/views/reader.js` — EPUB/PDF okuyucu; sözlük (`wordpick.js`), bölüm çevirisi (`chaptr.js`, Google translate **GET** + MyMemory yedek; Safari POST'u engelliyor).
-- `js/views/hall.js` + `house.js` — three.js (r160, `vendor/`) 3D ev: alt kat / 1. kat / 2. kat / çatı, asansör, merdiven, Puhu baykuş maskotu ile gezinme.
+- `js/views/hall.js` + `house.js` — three.js (r160, `vendor/`) 3D ev: alt kat = eğlence katı (bar, bilardo, sinema, kış bahçesi), 1. kat, 2. kat, çatı = çalışma odası (U kitaplık + şehre bakan masa; `UO`/`uX`/`uZ` ile eski oda düzeni çatıya döndürülür), asansör, merdiven, Puhu baykuş maskotu.
   `makeWarp` binayı genişletir; son ölçülerle elle yerleştirilen eşyalar `userData.fixed = true` ile işaretlenir.
 - `js/ambience.js` — ortam sesleri/müzik (WebAudio, dosyasız).
 - `js/pdfshrink.js` + `views/shrinkpdf.js` — PDF küçültme. `views/detail.js` — "✈️ Telegram'da ara" (iOS'ta başlığı panoya kopyalayıp Telegram'ı açar).

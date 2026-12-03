@@ -27,7 +27,7 @@ export function marbleCanvas({ base = '#ece6dc', vein = 'rgba(120,110,100,.35)',
 }
 
 export const LOWER = (W) => {
-  const XA = W / 2 + 0.13, XB = XA + 2.7, ZS = -4.6, ZF = -0.6, ZB = 1.9, ZN = 5.0, UP = 3.8, TOP = 3 * UP + 3.2;
+  const XA = W / 2 + 0.13, XB = XA + 2.7, ZS = -4.6, ZF = -0.6, ZB = 1.9, ZN = 5.0, UP = 3.8, TOP = 3 * UP + 3.8;
   return { XA, XB, ZS, ZF, ZB, ZN, UP, TOP, door: { z: 0.66, w: 0.96, h: 2.2 }, bathDoor: { x: 3.5, w: 0.84, h: 2.15 }, lift: { x: XB - 0.52, z: ZB - 0.55, r: 0.48 } };
 };
 
@@ -294,7 +294,7 @@ export function buildHouse(H) {
 }
 
 // Gökyüzü + uzak tepeler (pencere ve dış manzara için), günün saatine göre
-export function skyCanvas(PH, w = 1024, h = 512, seed = 1, hillFrac = 0.22) {
+export function skyCanvas(PH, w = 1024, h = 512, seed = 1, hillFrac = 0.22, city = false) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d');
   let s = seed; const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
   const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, PH.sky[0]); g.addColorStop(0.7, PH.sky[1]); g.addColorStop(1, PH.sky[2]);
@@ -305,6 +305,21 @@ export function skyCanvas(PH, w = 1024, h = 512, seed = 1, hillFrac = 0.22) {
   const base = h * (1 - hillFrac);
   const layer = (col, amp, yb, freq) => { x.fillStyle = col; x.beginPath(); x.moveTo(0, h); for (let i = 0; i <= 64; i++) { const px = (i / 64) * w; x.lineTo(px, yb - amp * (0.5 + 0.5 * Math.sin(i * freq + seed) * Math.cos(i * freq * 0.37))); } x.lineTo(w, h); x.fill(); };
   layer(night ? '#1a2238' : '#9aaebf', h * 0.08, base, 0.35);
+  if (city) {
+    const by = base - h * 0.13, u = w / 2048;
+    if (night) { const gg = x.createLinearGradient(0, by - h * 0.25, 0, by); gg.addColorStop(0, 'rgba(255,160,80,0)'); gg.addColorStop(1, 'rgba(255,160,80,.32)'); x.fillStyle = gg; x.fillRect(0, by - h * 0.25, w, h * 0.25); }
+    for (const [col, hmin, hmax, step, lit] of [[night ? '#161c31' : '#a9b8c8', 0.06, 0.2, 0.006, 0.45], [night ? '#0b0f1c' : '#8597ab', 0.05, 0.3, 0.009, 0.55]]) {
+      let px = 0;
+      while (px < w) {
+        const bw = w * (step + rnd() * step * 2.5), bh = h * (hmin + rnd() * (hmax - hmin)) * (rnd() < 0.08 ? 1.7 : 1);
+        x.fillStyle = col; x.fillRect(px, by - bh, bw - u, bh + (base - by) + h * 0.05);
+        if (rnd() < 0.15) { x.fillRect(px + bw * 0.45, by - bh - h * 0.03, 1.5 * u, h * 0.03); if (night) { x.fillStyle = '#ff5040'; x.fillRect(px + bw * 0.45 - u, by - bh - h * 0.03 - 2 * u, 3 * u, 3 * u); } }
+        const wcs = night ? ['#ffd88a', '#ffe9b8', '#fff3d6', '#ffc070', '#9fd0ff'] : ['rgba(255,255,255,.28)', 'rgba(40,60,80,.25)'];
+        for (let yy = by - bh + 4 * u; yy < by - 3 * u; yy += 5 * u) for (let xx = px + 2 * u; xx < px + bw - 4 * u; xx += 4 * u) if (rnd() < (night ? lit : 0.12)) { x.fillStyle = wcs[Math.floor(rnd() * wcs.length)]; x.fillRect(xx, yy, 2 * u, 2.5 * u); }
+        px += bw + (rnd() < 0.2 ? w * 0.005 : 0);
+      }
+    }
+  }
   layer(night ? '#121a2c' : '#6f8c76', h * 0.05, base + h * 0.06, 0.6);
   x.fillStyle = night ? '#0c1220' : '#3f6248';
   for (let i = 0; i < w / 6; i++) { const px = rnd() * w, r = 4 + rnd() * 9; x.beginPath(); x.arc(px, base + h * 0.1 - r * 0.5, r, 0, 7); x.fill(); }
@@ -701,7 +716,7 @@ function buildFloor1(H) {
     const trunkM = std({ color: '#5a4330', roughness: 0.9 }), crownM = std({ color: night ? '#1d3322' : '#4a7a3e', roughness: 0.85 });
     for (let i = 0; i < 16; i++) { const a = rnd() * 6.283, r = 17 + rnd() * 7, tx = 1.4 + Math.cos(a) * r, tz2 = 2 + Math.sin(a) * r, h = 2.5 + rnd() * 3;
       cyl(0.12, 0.18, h, trunkM, tx, -0.46 + h / 2, tz2, H.OUT, 6); const cr = new T.Mesh(keep(new T.IcosahedronGeometry(1.2 + rnd() * 1.2, 1)), crownM); cr.position.set(tx, -0.46 + h + 0.6, tz2); cr.scale.y = 1.2; H.OUT.add(cr); }
-    const st = keep(canvasTex(skyCanvas(PH, 2048, 512, 9, 0.22))); st.wrapS = T.RepeatWrapping; st.repeat.set(2, 1);
+    const st = keep(canvasTex(skyCanvas(PH, 4096, 512, 9, 0.22, true))); st.wrapS = T.RepeatWrapping; st.repeat.set(2, 1); st.anisotropy = 4;
     const sky = new T.Mesh(keep(new T.CylinderGeometry(29, 29, 32, 48, 1, true)), keep(new T.MeshBasicMaterial({ map: st, side: T.BackSide, depthWrite: false, fog: false }))); sky.position.set(1.4, 8, 2); sky.renderOrder = -1; H.OUT.add(sky);
     const cap = new T.Mesh(keep(new T.CircleGeometry(29, 48)), keep(new T.MeshBasicMaterial({ color: PH.sky[0], side: T.DoubleSide }))); cap.rotation.x = Math.PI / 2; cap.position.set(1.4, 23.9, 2); H.OUT.add(cap);
   }
@@ -1151,7 +1166,7 @@ function buildRoof(H) {
   const rf = new T.Group(); rf.position.y = 3 * UP;
   const rfac = new T.Group(); rfac.position.y = 3 * UP;
   const A = {}; for (const k of ['roofLounge', 'roofBar', 'roofView', 'roofDeck']) { A[k] = new T.Group(); rf.add(A[k]); }
-  const X0 = -W / 2 - WT, X1 = XB + WT, Z0 = -5 - WT, Z1 = 5 + WT, PZ = 3.0, PH2 = 3.2, f2x1 = XA + 1.03;
+  const X0 = -W / 2 - WT, X1 = XB + WT, Z0 = -5 - WT, Z1 = 5 + WT, PZ = 3.0, PH2 = 3.8, f2x1 = XA + 1.03;
   const night = !!PH.moon;
   const steel = std({ color: '#1e1f22', metalness: 0.6, roughness: 0.35 });
   const linen = std({ color: '#e9e2d4', roughness: 1, normalMap: H.weaveN });
@@ -1190,8 +1205,10 @@ function buildRoof(H) {
   // köşk köşelerinde toplanmış perdeler (manzara açık kalsın: tülsüz)
   curtains('z', Z0 + 0.03, X0 + 0.15, XA - 0.1, PH2 - 0.2, A.roofLounge, 1, false, 0.6);
   curtains('x', X0 + 0.03, Z0 + 0.15, PZ - 0.15, PH2 - 0.2, A.roofLounge, 1, false, 0.6);
-  // ---- lounge: asılı şömine etrafında U kanepe ----
-  const fx = -0.2, fz = -3.0, g = A.roofLounge;
+  // ---- çalışma katı: U kitaplık + şehre bakan masa hall.js'de eklenir. Burada (son ölçülerle) kuzeybatıda asılı şömineli
+  // okuma köşesi, güneybatıda şezlong ve teleskop. Genişletme bu eşyalara dokunmaz. ----
+  const g = A.roofLounge;
+  const fx = -4.9, fz = 2.3;
   { cyl(0.09, 0.09, PH2 - 2.2, steel, fx, (PH2 + 2.2) / 2, fz, g, 16);
     const hood = new T.Mesh(keep(new T.CylinderGeometry(0.1, 0.5, 0.75, 32, 1, true)), std({ color: '#141416', metalness: 0.5, roughness: 0.4, side: T.DoubleSide })); hood.position.set(fx, 1.85, fz); g.add(hood);
     const bowl = new T.Mesh(keep(new T.SphereGeometry(0.5, 32, 16, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2)), std({ color: '#141416', metalness: 0.5, roughness: 0.4, side: T.DoubleSide })); bowl.position.set(fx, 1.0, fz); g.add(bowl);
@@ -1211,55 +1228,35 @@ function buildRoof(H) {
       const bc = new T.Mesh(pillowGeo(len / n - 0.03, 0.5, 0.24, 0.7), cushionM); bc.position.set(zx, 0.72, -0.36); bc.rotation.x = -0.12; s.add(bc); }
     return s;
   };
-  sofa(fx, -4.45, 3.3, 0);
-  sofa(-2.0, -2.85, 2.3, Math.PI / 2);
-  for (const [x, z, m] of [[-1.2, -4.6, velvet], [0.9, -4.6, M.pillow1], [-2.15, -2.2, M.pillow2]]) { const tp = new T.Mesh(pillowGeo(0.42, 0.4, 0.13, 0.85), m); tp.position.set(x, 0.75, z); tp.rotation.y = x < -2 ? Math.PI / 2 : 0; g.add(tp); }
-  { const fur = std({ color: '#f4f1ec', roughness: 1, normalMap: H.weaveN, normalScale: new T.Vector2(1.2, 1.2) }); const th = new T.Mesh(pillowGeo(0.9, 0.05, 0.7, 0.5), fur); th.position.set(0.6, 0.58, -4.35); th.rotation.y = 0.2; g.add(th); }
-  for (const z of [-3.6, -2.4]) { const c = new T.Group(); c.position.set(1.6, 0, z); c.rotation.y = -Math.PI / 2; g.add(c);
+  sofa(fx, 3.28, 2.6, Math.PI);
+  for (const [x, m] of [[fx - 0.8, velvet], [fx + 0.8, M.pillow1]]) { const tp = new T.Mesh(pillowGeo(0.42, 0.4, 0.13, 0.85), m); tp.position.set(x, 0.75, 3.62); g.add(tp); }
+  { const fur = std({ color: '#f4f1ec', roughness: 1, normalMap: H.weaveN, normalScale: new T.Vector2(1.2, 1.2) }); const th = new T.Mesh(pillowGeo(0.9, 0.05, 0.7, 0.5), fur); th.position.set(fx + 0.5, 0.58, 3.2); th.rotation.y = 0.2; g.add(th); }
+  for (const x of [fx - 0.75, fx + 0.75]) { const c = new T.Group(); c.position.set(x, 0, 1.25); c.rotation.y = x < fx ? 0.25 : -0.25; g.add(c);
     const s1 = new T.Mesh(pillowGeo(0.74, 0.22, 0.7, 0.5), leather); s1.position.y = 0.38; c.add(s1);
     const b1 = new T.Mesh(pillowGeo(0.74, 0.5, 0.18, 0.5), leather); b1.position.set(0, 0.7, -0.28); c.add(b1);
     for (const [lx, lz] of [[-0.3, -0.27], [0.3, -0.27], [-0.3, 0.27], [0.3, 0.27]]) cyl(0.016, 0.012, 0.27, M.brass, lx, 0.135, lz, c, 8); }
   { const rc = document.createElement('canvas'); rc.width = rc.height = 512; const x = rc.getContext('2d'); x.fillStyle = '#d8cdbb'; x.fillRect(0, 0, 512, 512);
-    x.strokeStyle = 'rgba(110,90,70,.35)'; x.lineWidth = 3; for (let r = 20; r < 256; r += 18) { x.beginPath(); x.arc(256, 256, r, 0, 7); x.stroke(); }
-    const rug = new T.Mesh(keep(new T.CircleGeometry(1.7, 64)), std({ map: keep(canvasTex(rc)), roughness: 1, normalMap: H.weaveN })); rug.rotation.x = -Math.PI / 2; rug.position.set(fx, 0.006, fz); g.add(rug); }
-  for (const [x, z] of [[-1.15, -3.45], [0.75, -2.55]]) { cyl(0.28, 0.28, 0.05, marbleTopM, x, 0.36, z, g, 32); cyl(0.2, 0.24, 0.34, std({ color: '#2b2b2d', roughness: 0.5 }), x, 0.17, z, g, 24); }
-  box(0.22, 0.04, 0.16, std({ color: '#2f4d6b' }), -1.15, 0.405, -3.45, g); cyl(0.05, 0.05, 0.12, porcelain, 0.7, 0.44, -2.55, g, 14);
-  // teleskop (güneydoğu köşe)
-  { const t = new T.Group(); t.position.set(2.15, 0, -4.55); g.add(t);
-    for (let i = 0; i < 3; i++) { const a = i * 2.094; const lg = cyl(0.012, 0.012, 1.15, M.brass, Math.cos(a) * 0.2, 0.55, Math.sin(a) * 0.2, t, 6); lg.rotation.set(Math.sin(a) * 0.3, 0, -Math.cos(a) * 0.3); }
+    x.strokeStyle = 'rgba(110,90,70,.35)'; x.lineWidth = 3; for (let rr = 20; rr < 256; rr += 18) { x.beginPath(); x.arc(256, 256, rr, 0, 7); x.stroke(); }
+    const rug = new T.Mesh(keep(new T.CircleGeometry(1.55, 64)), std({ map: keep(canvasTex(rc)), roughness: 1, normalMap: H.weaveN })); rug.rotation.x = -Math.PI / 2; rug.position.set(fx, 0.006, fz); g.add(rug); }
+  for (const x of [fx - 1.7, fx + 1.7]) { cyl(0.24, 0.24, 0.04, marbleTopM, x, 0.5, 3.2, g, 28); cyl(0.04, 0.12, 0.48, M.brass, x, 0.24, 3.2, g, 12); }
+  box(0.22, 0.04, 0.16, std({ color: '#2f4d6b' }), fx - 1.7, 0.54, 3.2, g); cyl(0.05, 0.05, 0.12, porcelain, fx + 1.7, 0.58, 3.2, g, 14);
+  // güneybatı: cama bakan okuma şezlongu + yanında ayaklı lamba, köşede teleskop
+  { const lg = new T.Group(); lg.position.set(-4.3, 0, -4.85); lg.rotation.y = -Math.PI / 2; g.add(lg);
+    box(0.7, 0.2, 1.8, walnutM, 0, 0.1, 0, lg);
+    const cu = new T.Mesh(pillowGeo(0.66, 0.16, 1.3, 0.6), linen); cu.position.set(0, 0.28, 0.22); lg.add(cu);
+    const bk = new T.Mesh(pillowGeo(0.66, 0.16, 0.65, 0.6), linen); bk.position.set(0, 0.5, -0.6); bk.rotation.x = 0.75; lg.add(bk);
+    const tw = new T.Mesh(pillowGeo(0.5, 0.05, 0.5, 0.4), velvet); tw.position.set(0, 0.38, 0.5); lg.add(tw); }
+  { const fl = new T.Group(); fl.position.set(-5.5, 0, -4.2); g.add(fl);
+    cyl(0.14, 0.16, 0.03, M.brass, 0, 0.015, 0, fl, 18); cyl(0.012, 0.012, 1.55, M.brass, 0, 0.8, 0, fl, 8);
+    const sh = new T.Mesh(keep(new T.CylinderGeometry(0.15, 0.2, 0.25, 26, 1, true)), std({ color: '#f3ead8', emissive: '#8a6a3a', emissiveIntensity: 0.8, side: T.DoubleSide })); sh.position.y = 1.62; fl.add(sh);
+    const L = new T.PointLight('#ffdcae', 8 * PH.lamps, 3, 2); L.position.y = 1.5; fl.add(L); }
+  { const t = new T.Group(); t.position.set(-6.25, 0, -5.0); t.rotation.y = 0.8; g.add(t);
+    for (let i = 0; i < 3; i++) { const a = i * 2.094; const lgg = cyl(0.012, 0.012, 1.15, M.brass, Math.cos(a) * 0.2, 0.55, Math.sin(a) * 0.2, t, 6); lgg.rotation.set(Math.sin(a) * 0.3, 0, -Math.cos(a) * 0.3); }
     const tb = cyl(0.06, 0.045, 0.95, std({ color: '#efeae2', roughness: 0.3 }), 0, 1.25, 0, t, 20); tb.rotation.x = 1.0; tb.rotation.y = 0.4;
     cyl(0.065, 0.065, 0.06, M.brass, 0, 1.25, 0, t, 16); }
-  plant(-2.15, -0.9, 1.5, g); plant(2.1, -1.2, 1.3, A.roofView);
-  { const L = new T.PointLight('#ffe0b8', 30 * PH.lamps, 0, 1.6); L.position.set(-0.4, 2.7, -2.2); g.add(L); }
-
-  // ---- bar: oluklu ceviz tezgâh, mermer üst, pirinç ayak barı, 4 tabure, ışıklı arka raf ----
-  { const b = A.roofBar, bx = -1.05, bz = 1.25, bl = 2.5;
-    box(bl, 1.0, 0.55, walnutM, bx, 0.5, bz, b);
-    const fl = new T.InstancedMesh(keep(new T.CylinderGeometry(0.022, 0.022, 0.92, 8)), walnutM, 24), m4 = new T.Matrix4();
-    for (let i = 0; i < 24; i++) { m4.makeTranslation(bx - bl / 2 + 0.06 + i * (bl - 0.12) / 23, 0.5, bz - 0.285); fl.setMatrixAt(i, m4); }
-    b.add(fl);
-    box(bl + 0.1, 0.05, 0.7, marbleTopM, bx, 1.04, bz - 0.04, b);
-    const fr = new T.Mesh(keep(new T.CylinderGeometry(0.02, 0.02, bl, 12)), M.brass); fr.rotation.z = Math.PI / 2; fr.position.set(bx, 0.22, bz - 0.36); b.add(fr);
-    for (let i = 0; i < 4; i++) { const sx = bx - 0.95 + i * 0.63, st = new T.Group(); st.position.set(sx, 0, bz - 0.58); b.add(st);
-      const se = new T.Mesh(pillowGeo(0.42, 0.09, 0.4, 0.6), velvet); se.position.y = 0.78; st.add(se);
-      const bk = new T.Mesh(pillowGeo(0.4, 0.24, 0.07, 0.5), velvet); bk.position.set(0, 0.97, -0.18); st.add(bk);
-      cyl(0.03, 0.04, 0.72, M.brass, 0, 0.36, 0, st, 12); cyl(0.2, 0.2, 0.02, M.brass, 0, 0.01, 0, st, 24);
-      const rr = new T.Mesh(keep(new T.TorusGeometry(0.17, 0.008, 6, 24)), M.brass); rr.rotation.x = Math.PI / 2; rr.position.y = 0.3; st.add(rr); }
-    // arka raf: siyah çerçeve, ışıklı cam raflar, şişeler, ayna arka
-    const rz = PZ - 0.25, rx0 = bx - bl / 2, rw = bl;
-    box(rw, 2.3, 0.04, std({ color: '#ffffff', metalness: 1, roughness: 0.08 }), bx, 1.15, rz + 0.17, b);
-    box(rw + 0.08, 2.34, 0.38, std({ color: '#141416', roughness: 0.5 }), bx, 1.17, rz, b).scale.set(1, 1, 0.12);
-    for (const sx of [-1, 1]) box(0.05, 2.3, 0.38, steel, bx + sx * rw / 2, 1.15, rz, b);
-    box(rw, 0.85, 0.38, walnutM, bx, 0.425, rz, b);
-    const btl = new T.InstancedMesh(keep(new T.CylinderGeometry(0.035, 0.035, 0.28, 10)), std({ color: '#ffffff', roughness: 0.15, metalness: 0.1 }), 48);
-    const bc = ['#3b1018', '#1c2e1c', '#c8a05a', '#e6e2d6', '#5a2d0c', '#203040'];
-    for (const y of [1.15, 1.6, 2.05]) { box(rw - 0.1, 0.015, 0.3, glassM, bx, y, rz, b); box(rw - 0.1, 0.008, 0.02, ledM, bx, y + 0.01, rz + 0.14, b); }
-    for (let i = 0; i < 48; i++) { const row = Math.floor(i / 16), k = i % 16; m4.makeTranslation(rx0 + 0.15 + k * (rw - 0.3) / 15, 1.31 + row * 0.45, rz + (k % 2 ? 0.05 : -0.04)); btl.setMatrixAt(i, m4); btl.setColorAt(i, new T.Color(bc[(i * 5 + row) % bc.length])); }
-    b.add(btl);
-    for (let i = 0; i < 6; i++) { const gl = new T.Mesh(keep(new T.CylinderGeometry(0.04, 0.03, 0.1, 12)), glassM); gl.position.set(bx - 0.9 + i * 0.12, 1.11, bz + 0.05); b.add(gl); }
-    for (const sx of [-0.8, 0, 0.8]) { cyl(0.004, 0.004, PH2 - 2.2, M.brass, bx + sx, (PH2 + 2.2) / 2, bz, b, 4); const gb = new T.Mesh(keep(new T.SphereGeometry(0.12, 20, 14)), glowM); gb.position.set(bx + sx, 2.08, bz); b.add(gb); }
-    const L = new T.PointLight('#ffd8a8', 26 * PH.lamps, 0, 1.6); L.position.set(bx, 2.2, bz); b.add(L);
-    plant(1.9, 2.4, 1.4, b); }
+  plant(-6.35, 3.3, 1.5, g); plant(-2.0, -5.05, 1.3, g); plant(-2.7, 3.35, 1.2, g); plant(1.6, 3.35, 1.4, g); plant(5.0, 3.3, 1.2, g);
+  { const L = new T.PointLight('#ffe0b8', 22 * PH.lamps, 0, 1.6); L.position.set(-4.5, 3.0, -1.9); g.add(L); }
+  g.traverse(o => { o.userData.fixed = true; });
 
   // ---- açık güverte: jakuzi, şezlonglar, saksılar ----
   { const d = A.roofDeck;
@@ -1425,7 +1422,12 @@ export function zoneGraph(W, DOOR) {
   const P = LOWER(W), WP = makeWarp(W), LOWZ = new Set(['study', 'garden', 'hall', 'bath']);
   const zoneOf = p0 => {
     const up = (p0.y ?? 1.6) > P.UP + 0.4, p = up ? { x: WP.ux(p0.x), y: p0.y, z: WP.uz(p0.z) } : p0;
-    if ((p.y ?? 1.6) > 3 * P.UP + 0.4) return p.z > 3.06 ? 'roofDeck' : 'roofIn';
+    if ((p.y ?? 1.6) > 3 * P.UP + 0.4) {
+      const x = p0.x, z = p0.z;
+      if (z > WP.wz(3.06)) return 'roofDeck';
+      if (x > -2.3 && x < 2.5 && z > -4.45 && z < 0.65) return 'roofLib';
+      return x < -2.3 ? 'roofWest' : 'roofIn';
+    }
     if ((p.y ?? 1.6) > 2 * P.UP + 0.4) {
       if (p.x < W / 2 + 0.06 && p.z < P.ZF + 0.06) return 'master';
       if (p.x < 0.36) return p.z < 2.6 ? 'dressing' : 'ensuite';
@@ -1446,7 +1448,9 @@ export function zoneGraph(W, DOOR) {
     ['dressing', [-1.2, 2.05], 'ensuite', [-1.2, 3.2]],
     ['f2hall', [2.96, 1.4], 'guest', [2.96, 2.8]],
     ['f2hall', [3.97, 1.4], 'bath2', [3.97, 2.8]],
-    ['roofIn', [1.0, 2.3], 'roofDeck', [1.0, 3.8]],
+    ['roofIn', [-0.2, 2.6], 'roofDeck', [-0.2, 5.0]],
+    ['roofIn', [-1.6, 2.45], 'roofWest', [-3.25, 2.45]],
+    ['roofWest', [-3.25, -1.9], 'roofLib', [-1.4, -1.9]],
   ];
   function route(from, to) {
     if (from === to) return [];
@@ -1456,7 +1460,7 @@ export function zoneGraph(W, DOOR) {
       for (const d of doors) for (const [a, pa, b, pb] of [[d[0], d[1], d[2], d[3]], [d[2], d[3], d[0], d[1]]]) if (a === z && !(b in prev)) { prev[b] = { z, pa, pb }; q.push(b); }
     }
     const path = []; let z = to;
-    const wp = (pt, zn) => (LOWZ.has(zn) ? pt : [WP.wx(pt[0]), WP.wz(pt[1])]);
+    const wp = (pt, zn) => (LOWZ.has(zn) || zn.startsWith('roof') ? pt : [WP.wx(pt[0]), WP.wz(pt[1])]);
     while (prev[z]) { path.unshift([wp(prev[z].pa, prev[z].z), wp(prev[z].pb, z)]); z = prev[z].z; }
     return path;
   }
