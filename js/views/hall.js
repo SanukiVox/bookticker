@@ -3,7 +3,7 @@
 import { state, displayTitle, genreColor, colorFor } from '../store.js';
 import { $, $$, coverUrlOf, coverKeyOf, toast, sheet } from '../ui.js';
 import { db } from '../db.js';
-import { buildHouse, zoneGraph, LOWER, makeWarp } from './house.js';
+import { buildHouse, zoneGraph, LOWER, makeWarp, marbleCanvas } from './house.js';
 import { groups, buildLeads, seriesKey, colorKey, hash, lastName, colors, saveColors, dominantColor, lum, openBookPopup } from './shelf.js';
 
 const MODES = { genre: 'Tür', author: 'Yazar', status: 'Durum' };
@@ -706,9 +706,8 @@ export async function renderHall(view) {
     { const z2 = DOOR.z + DOOR.w / 2 + 0.08, len2 = L - z2; box(0.02, 0.95, len2, M.panel, -W / 2 + 0.01, 0.475, z2 + len2 / 2, g); box(0.03, 0.04, len2, M.white, -W / 2 + 0.02, 0.97, z2 + len2 / 2, g); }
     // ---- çatı kitaplığı: ahşap zemin, köşe dolgular, taç kornişi, dış kaplama, levha ----
     const UH = BASE + ROWS * ROWH + 0.13, UD = NA * BAYW + CD;
-    { const ft = keep(canvasTex(planksCanvas(), { repeat: [W / 1.6, (L + DZ + 0.62) / 1.6] }));
-      const fn = keep(new T.CanvasTexture(normalCanvas(planksCanvas(), 4))); fn.wrapS = fn.wrapT = T.RepeatWrapping; fn.repeat.copy(ft.repeat);
-      const sf = new T.Mesh(keep(new T.PlaneGeometry(W, L + DZ + 0.62)), keep(new T.MeshStandardMaterial({ map: ft, roughness: 0.4, normalMap: fn, normalScale: new T.Vector2(0.4, 0.4) })));
+    { const ft = keep(canvasTex(marbleCanvas({ base: '#f6f5f2', vein: 'rgba(150,150,158,.3)', seed: 23, tiles: 1, grout: 'rgba(170,170,175,.45)' }), { repeat: [W / 1.6, (L + DZ + 0.62) / 1.6] }));
+      const sf = new T.Mesh(keep(new T.PlaneGeometry(W, L + DZ + 0.62)), keep(new T.MeshStandardMaterial({ map: ft, roughness: 0.18 })));
       sf.rotation.x = -Math.PI / 2; sf.position.set(0, 0.006, (-L + DZ + 0.62) / 2); sg.add(sf); }
     for (const sx of [-1, 1]) {
       box(CD, UH, CD, M.caseB, sx * (W / 2 - CD / 2), UH / 2, -L + CD / 2, sg);
@@ -738,7 +737,7 @@ export async function renderHall(view) {
     { const x = mrc.getContext('2d'); x.fillStyle = '#e9e7e2'; x.fillRect(0, 0, 512, 512); x.strokeStyle = '#1b1c1f'; x.lineWidth = 10; x.strokeRect(28, 28, 456, 456);
       x.lineWidth = 3; x.strokeRect(52, 52, 408, 408); x.fillStyle = '#c9c6bf'; for (let i = 0; i < 5; i++) x.fillRect(96 + i * 68, 96, 16, 320); }
     const rug1 = new T.Mesh(keep(new T.PlaneGeometry(2.8, 2.8)), keep(new T.MeshStandardMaterial({ map: keep(canvasTex(mrc)), roughness: 1, normalMap: weaveN, normalScale: new T.Vector2(0.8, 0.8) }))); rug1.rotation.x = -Math.PI / 2; rug1.position.set(0, 0.012, -2.55); sg.add(rug1);
-    const rug3 = new T.Mesh(keep(new T.PlaneGeometry(2.6, 1.9)), rugM); rug3.rotation.x = -Math.PI / 2; rug3.position.set(0, 0.012, DZ - 0.45); sg.add(rug3);
+    const rug3 = new T.Mesh(keep(new T.PlaneGeometry(2.6, 1.9)), rug1.material); rug3.rotation.x = -Math.PI / 2; rug3.position.set(0, 0.012, DZ - 0.45); sg.add(rug3);
     // U'nun ortasında yuvarlak deri puf (üstüne kitap yığını)
     { const pf = new T.Mesh(pillowGeo(0.86, 0.4, 0.86, 0.85), keep(new T.MeshStandardMaterial({ color: '#1d1e21', roughness: 0.5 }))); pf.position.set(0, 0.21, -2.45); sg.add(pf);
       for (let i = 0; i < 3; i++) box(0.2 - i * 0.02, 0.035, 0.27 - i * 0.02, keep(new T.MeshStandardMaterial({ color: ['#2f4d6b', '#7a2a35', '#d9c39a'][i] })), 0.05, 0.43 + i * 0.036, -2.45, sg).rotation.y = i * 0.3; }
@@ -746,9 +745,9 @@ export async function renderHall(view) {
 
     // ---- çalışma masası (U'nun ortası; oturan kişinin sırtı kısa duvara) ----
     const desk = new T.Group(); desk.position.set(0, 0, DZ); desk.userData.spot = 'desk';
-    box(2.1, 0.05, 0.9, M.wood, 0, 0.76, 0, desk);
-    box(2.0, 0.14, 0.05, M.dark, 0, 0.67, 0.4, desk);
-    for (const [lx, lz] of [[-0.99, -0.39], [0.99, -0.39], [-0.99, 0.39], [0.99, 0.39]]) box(0.06, 0.74, 0.06, M.dark, lx, 0.37, lz, desk);
+    box(2.1, 0.05, 0.9, M.caseW, 0, 0.76, 0, desk);
+    box(2.0, 0.14, 0.05, M.caseW, 0, 0.67, 0.4, desk);
+    for (const [lx, lz] of [[-0.99, -0.39], [0.99, -0.39], [-0.99, 0.39], [0.99, 0.39]]) box(0.06, 0.74, 0.06, M.caseW, lx, 0.37, lz, desk);
     cyl(0.08, 0.1, 0.03, M.brass, -0.9, 0.8, -0.24, desk, 16); cyl(0.012, 0.012, 0.36, M.brass, -0.9, 0.98, -0.24, desk, 8);
     const shade = new T.Mesh(keep(new T.CylinderGeometry(0.07, 0.17, 0.14, 24, 1, true)), keep(new T.MeshStandardMaterial({ color: '#1f5a3a', emissive: '#0d2a1a', side: T.DoubleSide })));
     shade.position.set(-0.9, 1.18, -0.24); desk.add(shade);

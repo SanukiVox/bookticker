@@ -1171,10 +1171,11 @@ function buildRoof(H) {
   const steel = std({ color: '#1e1f22', metalness: 0.6, roughness: 0.35 });
   const linen = std({ color: '#e9e2d4', roughness: 1, normalMap: H.weaveN });
 
-  // ---- döşemeler (merdiven boşluğu açık) ----
-  uvPlane(XA - X0, PZ - Z0, travM, (X0 + XA) / 2, 0.003, (Z0 + PZ) / 2, -Math.PI / 2, 0, A.roofLounge, 1.2);
-  uvPlane(X1 - XA, PZ - ZF, travM, (XA + X1) / 2, 0.003, (ZF + PZ) / 2, -Math.PI / 2, 0, A.roofBar, 1.2);
-  uvPlane(X1 - XA, ZS - Z0, travM, (XA + X1) / 2, 0.003, (Z0 + ZS) / 2, -Math.PI / 2, 0, A.roofView, 1.2);
+  // ---- döşemeler (merdiven boşluğu açık): beyaz mermer ----
+  const whiteFl = std({ map: H.tex ? H.tex(marbleCanvas({ base: '#f6f5f2', vein: 'rgba(150,150,158,.3)', seed: 23, tiles: 1, grout: 'rgba(170,170,175,.45)' }), 1, 1) : null, roughness: 0.18 });
+  uvPlane(XA - X0, PZ - Z0, whiteFl, (X0 + XA) / 2, 0.003, (Z0 + PZ) / 2, -Math.PI / 2, 0, A.roofLounge, 1.2);
+  uvPlane(X1 - XA, PZ - ZF, whiteFl, (XA + X1) / 2, 0.003, (ZF + PZ) / 2, -Math.PI / 2, 0, A.roofBar, 1.2);
+  uvPlane(X1 - XA, ZS - Z0, whiteFl, (XA + X1) / 2, 0.003, (Z0 + ZS) / 2, -Math.PI / 2, 0, A.roofView, 1.2);
   uvPlane(X1 - X0, Z1 - PZ, teak, (X0 + X1) / 2, 0.003, (PZ + Z1) / 2, -Math.PI / 2, 0, A.roofDeck, 1.2);
   // merdiven boşluğu korkuluğu (batı ve güney kenar)
   for (const [x0, z0, x1, z1] of [[XA - 0.02, ZS, XA - 0.02, ZF], [XA, ZS + 0.02, XB, ZS + 0.02]]) {
