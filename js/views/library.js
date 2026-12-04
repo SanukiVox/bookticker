@@ -9,6 +9,8 @@ let fileOnly = false; // yalnızca dosyası (PDF/EPUB) eklenmiş olanlar
 let ownedOnly = false; // yalnızca kütüphanemde (basılı) olanlar
 let sharedOnly = false; // yalnızca arkadaşlarla paylaşılanlar
 let audioOnly = false; // yalnızca sesli kitabı olanlar
+let classic = ''; // '' | 'dünya klasiği' | 'Türk klasiği'
+const hasTag = (b, t) => (b.tags || []).includes(t);
 const hasAudio = b => !!b.audio?.tracks?.length;
 const hasFile = b => !!(b.file || b.file2);
 const hasTr = b => b.translation === 'Var';
@@ -70,6 +72,7 @@ export async function renderLibrary(view, [tab = 'books']) {
   $('#owned-only', view)?.addEventListener('click', () => { ownedOnly = !ownedOnly; renderLibrary(view, [tab]); });
   $('#shared-only', view)?.addEventListener('click', () => { sharedOnly = !sharedOnly; renderLibrary(view, [tab]); });
   $('#audio-only', view)?.addEventListener('click', () => { audioOnly = !audioOnly; renderLibrary(view, [tab]); });
+  $$('[data-classic]', view).forEach(c => c.addEventListener('click', () => { classic = classic === c.dataset.classic ? '' : c.dataset.classic; renderLibrary(view, [tab]); }));
   $('#tip-go', view)?.addEventListener('click', async () => (await import('./autofill.js')).openAutofill());
   $('#tip-x', view)?.addEventListener('click', () => { state.settings.hideCoverTip = true; saveSettings(); });
   $('#sort', view)?.addEventListener('change', e => { sortBy = e.target.value; renderLibrary(view, [tab]); });
@@ -77,7 +80,9 @@ export async function renderLibrary(view, [tab = 'books']) {
 }
 
 function booksTab() {
-  const pool = state.books.filter(b => (!mangaOnly || b.genre === 'Manga') && (!trOnly || hasTr(b)) && (!fileOnly || hasFile(b)) && (!ownedOnly || b.owned) && (!sharedOnly || b.shared) && (!audioOnly || hasAudio(b)));
+  const pool = state.books.filter(b => (!mangaOnly || b.genre === 'Manga') && (!trOnly || hasTr(b)) && (!fileOnly || hasFile(b)) && (!ownedOnly || b.owned) && (!sharedOnly || b.shared) && (!audioOnly || hasAudio(b)) && (!classic || hasTag(b, classic)));
+  const worldCount = state.books.filter(b => hasTag(b, 'dünya klasiği')).length;
+  const turkCount = state.books.filter(b => hasTag(b, 'Türk klasiği')).length;
   const ownedCount = state.books.filter(b => b.owned).length;
   const sharedCount = state.guest ? 0 : state.books.filter(b => b.shared).length;
   const fileCount = state.books.filter(hasFile).length;
@@ -102,6 +107,8 @@ function booksTab() {
     </div>
     <div class="chips">
       <button class="chip ${trOnly ? 'on' : ''}" id="tr-only" aria-pressed="${trOnly}">🇹🇷 Türkçesi olanlar · ${trCount}</button>
+      ${worldCount ? `<button class="chip ${classic === 'dünya klasiği' ? 'on' : ''}" data-classic="dünya klasiği" aria-pressed="${classic === 'dünya klasiği'}">🏛️ Dünya Klasikleri · ${worldCount}</button>` : ''}
+      ${turkCount ? `<button class="chip ${classic === 'Türk klasiği' ? 'on' : ''}" data-classic="Türk klasiği" aria-pressed="${classic === 'Türk klasiği'}">📜 Türk Klasikleri · ${turkCount}</button>` : ''}
       ${mangaCount || mangaOnly ? `<button class="chip ${mangaOnly ? 'on' : ''}" id="manga-only" aria-pressed="${mangaOnly}">🎌 Manga · ${mangaCount}</button>` : ''}
       ${fileCount || fileOnly ? `<button class="chip ${fileOnly ? 'on' : ''}" id="file-only" aria-pressed="${fileOnly}">📄 Dosyası olanlar · ${fileCount}</button>` : ''}
       ${audioCount || audioOnly ? `<button class="chip ${audioOnly ? 'on' : ''}" id="audio-only" aria-pressed="${audioOnly}">🎧 Sesli kitabı olanlar · ${audioCount}</button>` : ''}
@@ -110,7 +117,7 @@ function booksTab() {
     </div>
     <div class="result-bar"><span>${books.length} kitap</span>
       <label>Sırala: <select id="sort">${Object.entries(SORTS).map(([k, [l]]) => `<option value="${k}" ${k === sortBy ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
-    ${books.length ? booksView(books, state.settings.view) : `<div class="empty">${mangaOnly || trOnly || fileOnly || ownedOnly || sharedOnly || audioOnly ? 'Seçili filtrelere uyan kitap yok.' : 'Bu durumda kitap yok.'}</div>`}`;
+    ${books.length ? booksView(books, state.settings.view) : `<div class="empty">${classic || mangaOnly || trOnly || fileOnly || ownedOnly || sharedOnly || audioOnly ? 'Seçili filtrelere uyan kitap yok.' : 'Bu durumda kitap yok.'}</div>`}`;
 }
 
 function initials(name) {
